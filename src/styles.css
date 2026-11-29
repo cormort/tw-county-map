@@ -520,6 +520,10 @@ th.num .tip:hover::after, th.num .tip:focus-visible::after { left: auto; right: 
 /* ---------- 比較分頁 ---------- */
 .compare-pickers { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--space-3); }
 .compare-maps { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); }
+/* 選舉結果有 3 張地圖：寬螢幕排成 3 欄，不然第 3 張會自己掉到第二列、旁邊空一格 */
+@media (min-width: 1200px) {
+  .compare-maps:has(> section:nth-child(3)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 .compare-maps > * { min-width: 0; }
 .compare-maps-note { grid-column: 1 / -1; margin: 0; }
 .compare-change { display: grid; grid-template-columns: minmax(280px, 460px) minmax(0, 1fr); gap: var(--space-4); align-items: start; }
@@ -686,6 +690,10 @@ th.num .tip:hover::after, th.num .tip:focus-visible::after { left: auto; right: 
   .pvp-value { grid-column: 1 / -1; }
   .segmented { overflow-x: auto; min-width: 0; flex-wrap: nowrap; }
   .segmented button { flex: 0 0 auto; min-height: 38px; }
+  /* 子分頁（地圖／選舉這一層）在手機改換行：6 個標籤一列放不下，橫向捲動沒有提示，
+     後兩個（分裂投票、人口與得票）等於點不到。 */
+  .segmented.sub-tabs { flex-wrap: wrap; gap: 6px; overflow-x: visible; }
+  .segmented.sub-tabs button { border-radius: var(--radius-md); margin-left: 0; }
   .extremes-grid, .election-briefs { grid-template-columns: 1fr; }
   .overview-tools { width: 100%; }
 }
