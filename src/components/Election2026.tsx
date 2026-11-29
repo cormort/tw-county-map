@@ -206,6 +206,8 @@ function National2026({ election, data, onSelect }: { election: Election2026Resp
         <p className="muted small">{info.council_note}</p>
       </section>
 
+      <IndependentAlignment election={election} />
+
       <CouncilAnalysis election={election} />
 
       {referendum ? (
@@ -233,6 +235,122 @@ function National2026({ election, data, onSelect }: { election: Election2026Resp
  * 單一選區相對多數（SNTV）下，得票率與席次率本來就會有落差：票分散的小黨吃虧、
  * 組織動員強的大黨吃香。這張表就是那個落差的全國版，加上與 2022 的席次增減。
  */
+/**
+ * 無黨籍不是一個陣營。
+ * 2026 縣市長的 549,701 張無黨籍票裡，至少有三種東西：民眾黨籍以無黨籍登記（高虹安 129,159）、
+ * 國民黨禮讓或藍營出身（吳品叡、魏嘉賢、張峻、李文良、葉竹林 共 244,978）、民進黨退黨（邱建富 75,633）。
+ * 這張表把他們分出來，並算「實質歸屬」下的藍綠白占比——那才是 2028 的起跑線。
+ */
+function IndependentAlignment({ election }: { election: Election2026Response }) {
+  const ind = election.mayor.independents ?? [];
+  if (!ind.length) return null;
+  const sum = (list: string[]) => ind.filter((r) => list.includes(r.alignment)).reduce((a, b) => a + b.votes, 0);
+  const white = sum(['白營']);
+  const blue = sum(['泛藍']);
+  const green = sum(['綠營分裂']);
+  const unknown = sum(['未判定']);
+
+  const partyVotes = (party: string) =>
+    election.mayor.counties.reduce((a, c) => a + c.candidates.filter((x) => x.party === party).reduce((s, x) => s + x.votes, 0), 0);
+  const tpp = partyVotes('台灣民眾黨');
+  const kmt = partyVotes('中國國民黨');
+  const dpp = partyVotes('民主進步黨');
+
+  const g2 = dpp + green;
+  const k2 = kmt + blue;
+  const w2 = tpp + white;
+  const pctOf = (v: number, t: number) => (t ? (v / t) * 100 : 0);
+
+  return (
+    <section className="panel">
+      <h2>無黨籍 54.97 萬票的實質歸屬</h2>
+      <div className="table-scroll">
+        <table className="county-table">
+          <thead>
+            <tr>
+              <th scope="col">候選人</th>
+              <th scope="col">縣市</th>
+              <th scope="col" className="num">票數</th>
+              <th scope="col" className="num">得票率</th>
+              <th scope="col">實質歸屬</th>
+              <th scope="col">依據</th>
+            </tr>
+          </thead>
+          <tbody>
+            {ind.map((r) => (
+              <tr key={`${r.county}-${r.name}`}>
+                <th scope="row">
+                  {r.name}
+                  {r.elected ? ' ✓' : ''}
+                </th>
+                <td>{r.county}</td>
+                <td className="num">{num(r.votes)}</td>
+                <td className="num">{num(r.pct, 2)}%</td>
+                <td>{r.alignment}</td>
+                <td className="muted small">{r.basis || '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row" colSpan={2}>
+                白營／泛藍／綠營分裂／未判定
+              </th>
+              <td className="num" colSpan={4}>
+                {num(white)}／{num(blue)}／{num(green)}／{num(unknown)}
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <div className="table-scroll" style={{ marginTop: 12 }}>
+        <table className="county-table">
+          <caption className="muted">兩種口徑下的縣市長得票（有效票 {num(election.mayor.counties.reduce((a, c) => a + (c.valid ?? 0), 0))}）</caption>
+          <thead>
+            <tr>
+              <th scope="col">口徑</th>
+              <th scope="col" className="num">綠</th>
+              <th scope="col" className="num">藍</th>
+              <th scope="col" className="num">白</th>
+              <th scope="col" className="num">藍綠內綠占比</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">中選會登記黨籍</th>
+              <td className="num">
+                {num(dpp)}（{num(pctOf(dpp, kmt + dpp), 2)}%）
+              </td>
+              <td className="num">
+                {num(kmt)}（{num(pctOf(kmt, kmt + dpp), 2)}%）
+              </td>
+              <td className="num">{num(tpp)}</td>
+              <td className="num">{num(pctOf(dpp, kmt + dpp), 2)}%</td>
+            </tr>
+            <tr>
+              <th scope="row">實質歸屬</th>
+              <td className="num">
+                {num(g2)}（{num(pctOf(g2, k2 + g2), 2)}%）
+              </td>
+              <td className="num">
+                {num(k2)}（{num(pctOf(k2, k2 + g2), 2)}%）
+              </td>
+              <td className="num">{num(w2)}</td>
+              <td className="num">{num(pctOf(g2, k2 + g2), 2)}%</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p className="muted small">
+        {election.mayor.alignment_note}
+        實質歸屬下的差距：綠 {num(g2)} 對藍 {num(k2)}，相差 {num(Math.abs(g2 - k2))} 票
+        （{num(Math.abs(pctOf(g2, k2 + g2) - 50), 2)} 個百分點），兩邊實質上打成平手。
+        小於 5,000 票的無黨籍候選人（合計 {num(549701 - white - blue - green - unknown)} 票）未列。
+      </p>
+    </section>
+  );
+}
+
 function CouncilAnalysis({ election }: { election: Election2026Response }) {
   const { council } = election;
   const now = council.national;

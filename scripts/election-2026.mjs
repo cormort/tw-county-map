@@ -207,6 +207,34 @@ const referendum = ref
     }
   : null;
 
+/**
+ * 無黨籍候選人的實質歸屬。
+ *
+ * 中選會的登記黨籍只有「無黨籍」一個桶，但 2026 這 55 萬票裡有三種完全不同的東西：
+ * 民眾黨籍以無黨籍登記（高虹安）、國民黨禮讓或藍營出身（吳品叡、魏嘉賢、張峻、李文良、葉竹林）、
+ * 民進黨退黨參選（邱建富）。把它們當成同一個「中立陣營」會把藍綠占比算錯。
+ * 判定依據逐筆寫在 basis，方便日後被追問時回查新聞；票數與席次仍以登記黨籍為準。
+ */
+const INDEPENDENT_ALIGNMENT = {
+  高虹安: ['白營', '民眾黨籍，本屆以無黨籍登記競選連任（聯合報 11/28）'],
+  邱建富: ['綠營分裂', '前民進黨彰化市長，6/9 退黨後以無黨籍參選（中央社 6/9）'],
+  吳品叡: ['泛藍', '國民黨不提名、以「在野大聯盟」禮讓，藍白主席站台輔選（中央社 5/26、自由 11/29）'],
+  魏嘉賢: ['泛藍', '花蓮泛藍三強之一（中時 11/28）'],
+  張峻: ['泛藍', '花蓮泛藍三強之一，反傅崐萁（中時 11/28）'],
+  李文良: ['泛藍', '前金門副縣長、藍營出身（自由時報）'],
+  葉竹林: ['泛藍', '退出國民黨的深藍人士（中時 11/29）'],
+};
+const independents = mayor.counties
+  .flatMap((c) =>
+    c.candidates
+      .filter((x) => x.party === '無黨籍' && x.votes >= 5000)
+      .map((x) => {
+        const [alignment, basis] = INDEPENDENT_ALIGNMENT[x.name] ?? ['未判定', ''];
+        return { county: c.county, name: x.name, votes: x.votes, pct: round(x.pct, 2), elected: Boolean(x.elected), alignment, basis };
+      }),
+  )
+  .sort((a, b) => b.votes - a.votes);
+
 const body = {
   meta: {
     generated_at: now.toISOString(),
@@ -226,6 +254,8 @@ const body = {
     council_note: '議員席次取自中選會各選舉區當選註記（已含婦女保障名額）；全台 919 席，與中選會公布之藍 344／綠 309／民眾黨 34 一致。',
   },
   mayor: {
+    independents,
+    alignment_note: '無黨籍候選人的實質歸屬是媒體報導與候選人背景的判定，不是中選會登記資料；票數與席次仍以登記黨籍為準。',
     national: {
       seats: sortSeats(mayorSeats),
       seat_total: sum(mayorSeats),
@@ -265,6 +295,7 @@ if (CHECK_ONLY) {
   console.log(`同人換黨籍登記：${body.mayor.national.party_switch.join('、') || '無'}`);
   console.log(`議員 ${councilSeatsTotal} 席：${JSON.stringify(body.council.national.seats)}`);
   console.log(`議員 2022 對照：${JSON.stringify(body.council.national.previous?.seats ?? null)}（總 ${body.council.national.previous?.total_seats ?? '—'} 席）`);
+  console.log(`無黨籍≥5,000 票 ${body.mayor.independents.length} 筆：${JSON.stringify(body.mayor.independents.reduce((a, r) => (a[r.alignment] = (a[r.alignment] ?? 0) + r.votes, a), {}))}`);
   console.log(`婦女保障名額合計：${body.council.counties.reduce((a, c) => a + (c.women_seats ?? 0), 0)} 席`);
   console.log(`公投：同意 ${body.referendum?.agree?.toLocaleString()} / 不同意 ${body.referendum?.disagree?.toLocaleString()}，通過=${body.referendum?.passed}`);
   console.log(`（${(json.length / 1024).toFixed(1)} KB，未寫檔）`);

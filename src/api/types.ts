@@ -467,6 +467,17 @@ export interface Election2026Bracket {
   pct: number;
 }
 
+export interface Election2026Independent {
+  county: string;
+  name: string;
+  votes: number;
+  pct: number;
+  elected: boolean;
+  /** 實質歸屬：白營／泛藍／綠營分裂／未判定（依媒體報導與候選人背景判定） */
+  alignment: string;
+  basis: string;
+}
+
 export interface Election2026County {
   county: string;
   code: string;
@@ -510,6 +521,9 @@ export interface Election2026Response {
       party_switch: string[];
     };
     counties: Election2026County[];
+    /** 無黨籍候選人的實質歸屬（媒體報導判定，非中選會登記資料） */
+    independents?: Election2026Independent[];
+    alignment_note?: string;
   };
   council: {
     national: {
