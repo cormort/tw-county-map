@@ -22,6 +22,8 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const OUT = join(HERE, '..', 'public', 'data', 'election-2026.json');
 const RESULTS = process.env.RESULTS_URL ?? 'https://kaivote.com/api/results';
 const PREVIOUS = process.env.PREVIOUS_URL ?? 'https://kaivote.com/data/mayor-2022.json';
+/** 上一屆（2022）各縣市議員：用來算席次與得票的增減 */
+const COUNCIL_2022 = process.env.COUNCIL_2022_URL ?? 'https://kaivote.com/data/council-2022';
 const CHECK_ONLY = process.argv.includes('--check');
 
 /** 中選會原文的無黨籍寫法很長，站上（parties.ts）用的是「無黨籍」 */
@@ -84,22 +86,63 @@ for (const county of previousRaw.counties ?? []) {
 const councilByCode = new Map();
 const councilNationalSeats = {};
 const councilNationalVotes = {};
+const councilNationalSeats2022 = {};
+const councilNationalVotes2022 = {};
 let councilSeatsTotal = 0;
+let councilSeats2022Total = 0;
+
+/** 2022 各縣市議員（抓不到就 null，那一縣市就不做增減比較） */
+const council2022 = new Map();
+await Promise.all(
+  Object.keys(current.council).map(async (code) => {
+    try {
+      council2022.set(code, await getJson(`${COUNCIL_2022}/${code}.json`, 2));
+    } catch {
+      council2022.set(code, null);
+    }
+  }),
+);
+
 for (const [code, districts] of Object.entries(current.council)) {
   const seats = {};
   const votes = {};
+  const seats2022 = {};
+  const votes2022 = {};
   let total = 0;
+  let womenSeats = 0;
   for (const district of Object.values(districts)) {
     total += district.seats ?? 0;
+    womenSeats += district.womenSeats ?? 0;
     for (const c of district.candidates ?? []) {
       addTo(votes, partyName(c.party), c.votes ?? 0);
       if (c.elected) addTo(seats, partyName(c.party), 1);
     }
   }
+  const prev = council2022.get(code);
+  let prevTotal = 0;
+  if (prev) {
+    prevTotal = prev.seats ?? 0;
+    for (const district of prev.districts ?? []) {
+      for (const c of district.candidates ?? []) {
+        addTo(votes2022, partyName(c.party), c.votes ?? 0);
+        if (c.elected) addTo(seats2022, partyName(c.party), 1);
+      }
+    }
+  }
   councilSeatsTotal += total;
+  councilSeats2022Total += prevTotal;
   for (const [party, n] of Object.entries(seats)) addTo(councilNationalSeats, party, n);
   for (const [party, n] of Object.entries(votes)) addTo(councilNationalVotes, party, n);
-  councilByCode.set(code, { total_seats: total, districts: Object.keys(districts).length, seats, votes });
+  for (const [party, n] of Object.entries(seats2022)) addTo(councilNationalSeats2022, party, n);
+  for (const [party, n] of Object.entries(votes2022)) addTo(councilNationalVotes2022, party, n);
+  councilByCode.set(code, {
+    total_seats: total,
+    districts: Object.keys(districts).length,
+    women_seats: womenSeats,
+    seats,
+    votes,
+    previous: prev ? { year: prev.year ?? 2022, total_seats: prevTotal, seats: seats2022, votes: votes2022 } : null,
+  });
 }
 
 /* ---------- 縣市長 ---------- */
@@ -202,7 +245,15 @@ const body = {
     counties,
   },
   council: {
-    national: { total_seats: councilSeatsTotal, seats: sortSeats(councilNationalSeats), votes: sortSeats(councilNationalVotes) },
+    national: {
+      total_seats: councilSeatsTotal,
+      seats: sortSeats(councilNationalSeats),
+      votes: sortSeats(councilNationalVotes),
+      previous: councilSeats2022Total
+        ? { year: 2022, total_seats: councilSeats2022Total, seats: sortSeats(councilNationalSeats2022), votes: sortSeats(councilNationalVotes2022) }
+        : null,
+    },
+    counties: [...councilByCode.entries()].map(([code, v]) => ({ code, ...v })),
   },
   referendum,
 };
@@ -213,6 +264,8 @@ if (CHECK_ONLY) {
   console.log(`翻轉：${body.mayor.national.flipped.join('、') || '無'}｜${JSON.stringify(body.mayor.national.flipped_to)}`);
   console.log(`同人換黨籍登記：${body.mayor.national.party_switch.join('、') || '無'}`);
   console.log(`議員 ${councilSeatsTotal} 席：${JSON.stringify(body.council.national.seats)}`);
+  console.log(`議員 2022 對照：${JSON.stringify(body.council.national.previous?.seats ?? null)}（總 ${body.council.national.previous?.total_seats ?? '—'} 席）`);
+  console.log(`婦女保障名額合計：${body.council.counties.reduce((a, c) => a + (c.women_seats ?? 0), 0)} 席`);
   console.log(`公投：同意 ${body.referendum?.agree?.toLocaleString()} / 不同意 ${body.referendum?.disagree?.toLocaleString()}，通過=${body.referendum?.passed}`);
   console.log(`（${(json.length / 1024).toFixed(1)} KB，未寫檔）`);
 } else {

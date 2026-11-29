@@ -1,5 +1,5 @@
 import { buildUrl } from '../api/client';
-import type { CountiesResponse, CountyElection, CountyElectionKey, CountyItem, CouncilResponse } from '../api/types';
+import type { CountiesResponse, CountyElection, CountyElectionKey, CountyItem, CouncilResponse, Election2026Response } from '../api/types';
 import { ChoroplethMap } from '../components/ChoroplethMap';
 import { CouncilSeats } from '../components/CouncilSeats';
 import { Demographics } from '../components/Demographics';
@@ -44,7 +44,8 @@ export function ElectionsView({ data, current, onSelect }: ViewContext) {
 
 /** 全國：2022 縣市長與 2024 總統的第一名政黨版圖，各黨拿下幾個縣市 */
 function NationalResults({ data, onSelect }: { data: CountiesResponse; onSelect: (county: string) => void }) {
-  const maps: CountyElectionKey[] = ['mayor_2022', 'president_2024'];
+  // 2026 是 App 層注入的（lib/election2026Data.ts）；那份資料沒抓到時就只顯示後面兩張
+  const maps: CountyElectionKey[] = (['mayor_2026', 'mayor_2022', 'president_2024'] as CountyElectionKey[]).filter((k) => data.elections[k]);
   return (
     <div className="compare-maps">
       {maps.map((key) => {
@@ -76,17 +77,64 @@ function NationalResults({ data, onSelect }: { data: CountiesResponse; onSelect:
           </section>
         );
       })}
-      <p className="muted compare-maps-note">點縣市切換視角，就能看該縣市完整的選舉表、議員席次與區域立委。</p>
+      <p className="muted compare-maps-note">點縣市切換視角，就能看該縣市 2026 縣市長與議員得票、歷屆選舉表、議員席次與區域立委。</p>
     </div>
   );
 }
 
 function CountyResults({ county, data }: { county: CountyItem; data: CountiesResponse }) {
   const council = useApi<Pick<CouncilResponse, 'counties'>>(buildUrl('/council', { only: 'counties' }));
+  const election = useApi<Election2026Response>(buildUrl('/election-2026'));
   const e = data.elections;
+  const detail = election.data?.mayor.counties.find((c) => c.county === county.county) ?? null;
   return (
     <div className="election-results">
-      {/* 首長視角第一優先：縣市長選舉得票與勝負 */}
+      {/* 本屆最優先：2026 縣市長與議員（資料來自 election-2026.json） */}
+      {county.elections.mayor_2026 && e.mayor_2022 ? (
+        <ElectionTable
+          title={`${e.mayor_2026.label}（${e.mayor_2026.date}）`}
+          current={county.elections.mayor_2026}
+          previous={county.elections.mayor_2022}
+          previousLabel={e.mayor_2022.label}
+        />
+      ) : null}
+      {detail?.council ? (
+        <section className="panel">
+          <h2>
+            2026 議員（第 5 屆・{detail.council.total_seats} 席／{detail.council.districts} 個選舉區）
+          </h2>
+          <div className="table-scroll">
+            <table className="county-table">
+              <thead>
+                <tr>
+                  <th scope="col">政黨</th>
+                  <th scope="col" className="num">席次</th>
+                  <th scope="col" className="num">得票數</th>
+                  {detail.council.previous ? <th scope="col" className="num">{detail.council.previous.year} 席次</th> : null}
+                  {detail.council.previous ? <th scope="col" className="num">席次增減</th> : null}
+                </tr>
+              </thead>
+              <tbody>
+                {Object.entries(detail.council.seats)
+                  .sort((a, b) => b[1] - a[1])
+                  .map(([party, seats]) => {
+                    const before = detail.council?.previous?.seats[party] ?? 0;
+                    return (
+                      <tr key={party}>
+                        <th scope="row">{partyStyle(party).short}</th>
+                        <td className="num">{num(seats)}</td>
+                        <td className="num">{num(detail.council?.votes[party] ?? 0)}</td>
+                        {detail.council?.previous ? <td className="num">{num(before)}</td> : null}
+                        {detail.council?.previous ? <td className="num">{before === seats ? '—' : signed(seats - before)}</td> : null}
+                      </tr>
+                    );
+                  })}
+              </tbody>
+            </table>
+          </div>
+          <p className="muted small">席次取自中選會各選舉區當選註記（含婦女保障名額）。下方的「議員選舉與席次」是歷屆（2010–2022）的完整紀錄。</p>
+        </section>
+      ) : null}
       <ElectionTable
         title={`${e.mayor_2022.label}（${county.county === '嘉義市' ? '2022-12-18 延期選舉' : e.mayor_2022.date}）`}
         current={county.elections.mayor_2022}

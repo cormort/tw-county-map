@@ -28,7 +28,7 @@ export interface ApiErrorBody {
 
 /* ---------- /counties ---------- */
 
-export type CountyElectionKey = 'president_2024' | 'president_2020' | 'mayor_2022' | 'mayor_2018';
+export type CountyElectionKey = 'mayor_2026' | 'president_2024' | 'president_2020' | 'mayor_2022' | 'mayor_2018';
 
 export interface CountyCandidate {
   name: string;
@@ -442,11 +442,22 @@ export interface Election2026Previous {
   candidates: { name: string; party: string; votes: number; pct: number; elected?: boolean }[];
 }
 
+export interface Election2026CouncilSide {
+  year: number;
+  total_seats: number;
+  seats: Record<string, number>;
+  votes: Record<string, number>;
+}
+
 export interface Election2026Council {
   total_seats: number;
   districts: number;
+  /** 本屆選舉區的婦女保障名額合計 */
+  women_seats: number;
   seats: Record<string, number>;
   votes: Record<string, number>;
+  /** 上一屆（2022）同縣市議員結果；抓不到就是 null */
+  previous: Election2026CouncilSide | null;
 }
 
 export interface Election2026Bracket {
@@ -501,7 +512,13 @@ export interface Election2026Response {
     counties: Election2026County[];
   };
   council: {
-    national: { total_seats: number; seats: Record<string, number>; votes: Record<string, number> };
+    national: {
+      total_seats: number;
+      seats: Record<string, number>;
+      votes: Record<string, number>;
+      previous: Election2026CouncilSide | null;
+    };
+    counties: ({ code: string } & Election2026Council)[];
   };
   referendum: {
     case_no: number;

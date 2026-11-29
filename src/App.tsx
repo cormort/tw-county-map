@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { GitCompareArrows, LayoutDashboard, MapIcon, Star, Users, Vote } from 'lucide-react';
 import { buildUrl } from './api/client';
-import type { CountiesResponse, CountyStatsResponse } from './api/types';
+import type { CountiesResponse, CountyStatsResponse, Election2026Response } from './api/types';
 import { CountyOptions, NATIONAL, REGIONS } from './components/CountyOptions';
 import { EmptyState, ErrorState, LoadingState } from './components/DataStates';
 import { useApi } from './hooks/useApi';
 import { useParam } from './hooks/useParam';
 import { mergeStats } from './lib/customData';
+import { withElection2026 } from './lib/election2026Data';
 import { buildMetrics, resolveCounty } from './lib/metrics';
 import { DataFreshness } from './components/DataFreshness';
 import { Sources } from './components/Sources';
@@ -64,12 +65,15 @@ export function App() {
   };
 
   const res = useApi<CountiesResponse>(buildUrl('/counties'));
+  // 2026 縣市長：接成 elections.mayor_2026，指標選單、比較頁的「選舉前後變化」自動多一組
+  const election2026 = useApi<Election2026Response>(buildUrl('/election-2026'));
+  const counties = useMemo(() => (res.data ? withElection2026(res.data, election2026.data) : null), [res.data, election2026.data]);
   // 醫療、房價、農地：沒有這個檔就只是少幾個指標，不擋整頁
   const stats = useApi<CountyStatsResponse>(buildUrl('/county-stats'));
   // 使用者手動載入的資料（CustomData），跟 county-stats.json 合併成同一份
   const [custom, setCustom] = useState<CountyStatsResponse[]>([]);
   const allStats = useMemo(() => mergeStats([stats.data, ...custom]), [stats.data, custom]);
-  const metrics = useMemo(() => (res.data ? buildMetrics(res.data, allStats) : []), [res.data, allStats]);
+  const metrics = useMemo(() => (counties ? buildMetrics(counties, allStats) : []), [counties, allStats]);
 
   useEffect(() => {
     fetch(`${import.meta.env.BASE_URL}data/_snapshot.json`)
@@ -104,12 +108,12 @@ export function App() {
   const body = (() => {
     if (res.phase === 'error') return <ErrorState title="無法取得縣市資料（counties.json）" error={res.error} onRetry={res.reload} />;
     if (res.phase === 'loading' && !res.data) return <LoadingState label="載入縣市資料…" />;
-    if (!res.data || !res.data.items.length) return <EmptyState message="目前沒有縣市資料" hint="資料是靜態快照（scripts/snapshot.mjs），請確認 public/data/ 有產生。" />;
-    const current = scope === NATIONAL ? null : resolveCounty(res.data.items, scope);
+    if (!counties || !counties.items.length) return <EmptyState message="目前沒有縣市資料" hint="資料是靜態快照（scripts/snapshot.mjs），請確認 public/data/ 有產生。" />;
+    const current = scope === NATIONAL ? null : resolveCounty(counties.items, scope);
     if (scope !== NATIONAL && !current) {
       return <EmptyState message={`找不到縣市「${scope}」`} hint="網址上的 ?county= 可能不是縣市名稱（不分區與原住民沒有縣市頁）。可以從上方「視角」重新選擇。" />;
     }
-    const ctx: ViewContext = { data: res.data, metrics, scope, current, onSelect: setScope, goView };
+    const ctx: ViewContext = { data: counties, metrics, scope, current, onSelect: setScope, goView };
     switch (view) {
       case 'overview': return <OverviewView {...ctx} />;
       case 'compare': return <CompareView {...ctx} />;
@@ -175,9 +179,9 @@ export function App() {
       </header>
       <DataFreshness stats={stats.data} />
       <main className="page"><RegionContext.Provider value={region}><RegionFirstContext.Provider value={Boolean(regionParam)}>{body}</RegionFirstContext.Provider></RegionContext.Provider></main>
-      {res.data ? (
+      {counties ? (
         <footer className="app-footer">
-          <Sources data={res.data} stats={stats.data} snapshotAt={snapshotAt} />
+          <Sources data={counties} stats={stats.data} snapshotAt={snapshotAt} />
         </footer>
       ) : null}
     </div>

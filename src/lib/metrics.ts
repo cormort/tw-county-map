@@ -37,9 +37,9 @@ export interface Metric {
   source?: string;
 }
 
-export const ELECTIONS: CountyElectionKey[] = ['president_2024', 'president_2020', 'mayor_2022', 'mayor_2018'];
+export const ELECTIONS: CountyElectionKey[] = ['mayor_2026', 'president_2024', 'president_2020', 'mayor_2022', 'mayor_2018'];
 /** 時間差異：新 ← 舊 */
-export const PREVIOUS: Partial<Record<CountyElectionKey, CountyElectionKey>> = { president_2024: 'president_2020', mayor_2022: 'mayor_2018' };
+export const PREVIOUS: Partial<Record<CountyElectionKey, CountyElectionKey>> = { mayor_2026: 'mayor_2022', president_2024: 'president_2020', mayor_2022: 'mayor_2018' };
 export const PARTIES = ['民主進步黨', '中國國民黨', '台灣民眾黨'];
 /** 主題的顯示順序（指標選單的分組、搜尋篩選） */
 export const TOPICS = ['人口', '醫療', '教育', '房價', '經濟', '財政', '交通', '產業', '能源', '環境', '農業', '選舉', '自訂'];
@@ -151,7 +151,11 @@ export function buildMetrics(data: CountiesResponse, stats?: CountyStatsResponse
     });
   }
   for (const election of ELECTIONS) {
-    const label = data.elections[election].label;
+    // 2026 是 App 層注入的（lib/election2026Data.ts）；那份檔案沒抓到時整組指標就不存在，
+    // 不要讓指標清單去讀 undefined 的標籤。
+    const meta = data.elections[election];
+    if (!meta) continue;
+    const label = meta.label;
     const base = { category: '選舉', subcategory: label, election };
     const of = (c: CountyItem) => c.elections[election];
 

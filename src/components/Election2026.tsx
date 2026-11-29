@@ -206,6 +206,8 @@ function National2026({ election, data, onSelect }: { election: Election2026Resp
         <p className="muted small">{info.council_note}</p>
       </section>
 
+      <CouncilAnalysis election={election} />
+
       {referendum ? (
         <section className="panel">
           <h2>全國性公民投票第 {referendum.case_no} 案</h2>
@@ -226,9 +228,138 @@ function National2026({ election, data, onSelect }: { election: Election2026Resp
   );
 }
 
+/**
+ * 議員分析：把「票」與「席」放在一起看。
+ * 單一選區相對多數（SNTV）下，得票率與席次率本來就會有落差：票分散的小黨吃虧、
+ * 組織動員強的大黨吃香。這張表就是那個落差的全國版，加上與 2022 的席次增減。
+ */
+function CouncilAnalysis({ election }: { election: Election2026Response }) {
+  const { council } = election;
+  const now = council.national;
+  const prev = now.previous;
+  const totalVotes = Object.values(now.votes).reduce((a, b) => a + b, 0);
+  const parties = sortParties(new Set([...Object.keys(now.seats), ...Object.keys(now.votes)]))
+    .filter((p) => (now.seats[p] ?? 0) >= 1)
+    .sort((a, b) => (now.seats[b] ?? 0) - (now.seats[a] ?? 0));
+
+  const countyNameByCode = new Map(election.mayor.counties.map((c) => [c.code, c.county]));
+  const rows = council.counties
+    .map((c) => ({
+      county: countyNameByCode.get(c.code) ?? c.code,
+      ...c,
+      leader: Object.entries(c.seats).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null,
+      seatDelta: c.previous ? c.total_seats - c.previous.total_seats : null,
+      seatChange: c.previous
+        ? Object.fromEntries(Object.keys(c.seats).map((p) => [p, (c.seats[p] ?? 0) - (c.previous!.seats[p] ?? 0)]))
+        : null,
+    }))
+    .sort((a, b) => b.total_seats - a.total_seats);
+
+  const women = council.counties.reduce((a, c) => a + (c.women_seats ?? 0), 0);
+
+  return (
+    <>
+      <section className="panel">
+        <h2>議員分析：得票率與席次率的落差</h2>
+        <div className="table-scroll">
+          <table className="county-table">
+            <thead>
+              <tr>
+                <th scope="col">政黨</th>
+                <th scope="col" className="num">得票率</th>
+                <th scope="col" className="num">席次率</th>
+                <th scope="col" className="num">票席落差</th>
+                <th scope="col" className="num">{prev ? `${prev.year} 席次` : '上屆席次'}</th>
+                <th scope="col" className="num">席次增減</th>
+              </tr>
+            </thead>
+            <tbody>
+              {parties.map((p) => {
+                const votePct = pctOf(now.votes[p] ?? 0, totalVotes) ?? 0;
+                const seatPct = pctOf(now.seats[p] ?? 0, now.total_seats) ?? 0;
+                const gap = seatPct - votePct;
+                const before = prev?.seats[p] ?? 0;
+                return (
+                  <tr key={p}>
+                    <th scope="row">{partyStyle(p).short}</th>
+                    <td className="num">{num(votePct, 2)}%</td>
+                    <td className="num">{num(seatPct, 2)}%</td>
+                    <td className="num">
+                      {signed(Number(gap.toFixed(2)), 2)} pt
+                    </td>
+                    <td className="num">{prev ? num(before) : '—'}</td>
+                    <td className="num">{prev ? (before === (now.seats[p] ?? 0) ? '—' : signed((now.seats[p] ?? 0) - before)) : '—'}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+            <tfoot>
+              <tr>
+                <th scope="row">合計</th>
+                <td className="num">100.00%</td>
+                <td className="num">100.00%</td>
+                <td className="num">—</td>
+                <td className="num">{prev ? num(prev.total_seats) : '—'}</td>
+                <td className="num">{prev ? signed(now.total_seats - prev.total_seats) : '—'}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+        <p className="muted small">
+          票席落差＝席次率 − 得票率（正的代表這套選制對它有利）。全台 919 個席次分布在 221 個選舉區，多數選區應選 2–6 席，
+          小黨票要集中才換得到席次，所以落差是制度效果，不是計票問題。
+          {women ? ` 本屆各選舉區依法設置的婦女保障名額合計 ${num(women)} 席。` : ''}
+        </p>
+      </section>
+
+      <section className="panel">
+        <h2>各縣市議員：最大黨與席次變化</h2>
+        <div className="table-scroll">
+          <table className="county-table">
+            <thead>
+              <tr>
+                <th scope="col">縣市</th>
+                <th scope="col" className="num">席次</th>
+                <th scope="col">最大黨</th>
+                <th scope="col" className="num">藍</th>
+                <th scope="col" className="num">綠</th>
+                <th scope="col" className="num">白</th>
+                <th scope="col" className="num">無黨</th>
+                <th scope="col" className="num">較 {prev ? prev.year : '上屆'}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.county}>
+                  <td>{r.county}</td>
+                  <td className="num">{num(r.total_seats)}</td>
+                  <td>{r.leader ? partyStyle(r.leader).short : '—'}</td>
+                  <td className="num">{num(r.seats['中國國民黨'] ?? 0)}</td>
+                  <td className="num">{num(r.seats['民主進步黨'] ?? 0)}</td>
+                  <td className="num">{num(r.seats['台灣民眾黨'] ?? 0)}</td>
+                  <td className="num">{num(r.seats['無黨籍'] ?? 0)}</td>
+                  <td className="num">
+                    {r.previous
+                      ? `${signed(r.seatChange?.['中國國民黨'] ?? 0)}／${signed(r.seatChange?.['民主進步黨'] ?? 0)}`
+                      : '—'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="muted small">
+          「較上屆」欄位依序是 藍／綠 的席次增減（2026 對 2022）。點上方地圖或左側視角切到縣市，可以看該縣市完整的議員得票與席次。
+        </p>
+      </section>
+    </>
+  );
+}
+
 function County2026({ detail, info }: { detail: Election2026County; info: Election2026Response['info'] }) {
   const { winner, runner_up: runner, previous, council } = detail;
   const councilVotes = countyShare(council);
+  const councilVotesPrev = council?.previous ? Object.values(council.previous.votes).reduce((a, b) => a + b, 0) : 0;
   return (
     <div className="election-results">
       <section className="panel county-election">
@@ -305,9 +436,48 @@ function County2026({ detail, info }: { detail: Election2026County; info: Electi
             {detail.county}議員（{num(council.total_seats)} 席・{num(council.districts)} 個選舉區）
           </h2>
           <PartyTable seats={council.seats} votes={council.votes} />
+          {council.previous ? (
+            <div className="table-scroll" style={{ marginTop: 10 }}>
+              <table className="county-table">
+                <caption className="muted">與 {council.previous.year} 相比（該縣市議員）</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">政黨</th>
+                    <th scope="col" className="num">{council.previous.year} 席次</th>
+                    <th scope="col" className="num">本屆席次</th>
+                    <th scope="col" className="num">席次增減</th>
+                    <th scope="col" className="num">{council.previous.year} 得票率</th>
+                    <th scope="col" className="num">本屆得票率</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sortParties(new Set([...Object.keys(council.seats), ...Object.keys(council.previous.seats)]))
+                    .filter((p) => (council.seats[p] ?? 0) > 0 || (council.previous!.seats[p] ?? 0) > 0)
+                    .sort((a, b) => (council.seats[b] ?? 0) - (council.seats[a] ?? 0))
+                    .map((p) => {
+                      const now = council.seats[p] ?? 0;
+                      const before = council.previous!.seats[p] ?? 0;
+                      const pctNow = pctOf(council.votes[p] ?? 0, councilVotes);
+                      const pctBefore = pctOf(council.previous!.votes[p] ?? 0, councilVotesPrev);
+                      return (
+                        <tr key={p}>
+                          <th scope="row">{partyStyle(p).short}</th>
+                          <td className="num">{num(before)}</td>
+                          <td className="num">{num(now)}</td>
+                          <td className="num">{before === now ? '—' : signed(now - before)}</td>
+                          <td className="num">{pctBefore === null ? '—' : `${num(pctBefore, 2)}%`}</td>
+                          <td className="num">{pctNow === null ? '—' : `${num(pctNow, 2)}%`}</td>
+                        </tr>
+                      );
+                    })}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
           <p className="muted small">
             席次取自中選會各選舉區當選註記（含婦女保障名額）；得票率分母是該縣市議員選舉有效票合計 {num(councilVotes)} 票。
             議員選舉與縣市長選舉同日舉行，兩者分母不同，得票率不可直接互相比較。
+            {council.women_seats ? ` 本屆該縣市選舉區的婦女保障名額共 ${num(council.women_seats)} 席。` : ''}
           </p>
         </section>
       ) : (
