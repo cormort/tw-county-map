@@ -692,8 +692,8 @@ th.num .tip:hover::after, th.num .tip:focus-visible::after { left: auto; right: 
   .segmented button { flex: 0 0 auto; min-height: 38px; }
   /* 子分頁（地圖／選舉這一層）在手機改換行：6 個標籤一列放不下，橫向捲動沒有提示，
      後兩個（分裂投票、人口與得票）等於點不到。 */
-  .segmented.sub-tabs { flex-wrap: wrap; gap: 6px; overflow-x: visible; }
-  .segmented.sub-tabs button { border-radius: var(--radius-md); margin-left: 0; }
+  .segmented.sub-tabs, .segmented.is-wrap { flex-wrap: wrap; gap: 6px; overflow-x: visible; }
+  .segmented.sub-tabs button, .segmented.is-wrap button { border-radius: var(--radius-md); margin-left: 0; }
   .extremes-grid, .election-briefs { grid-template-columns: 1fr; }
   .overview-tools { width: 100%; }
 }

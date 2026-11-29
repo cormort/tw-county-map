@@ -5,6 +5,7 @@ import { CouncilSeats } from '../components/CouncilSeats';
 import { Demographics } from '../components/Demographics';
 import { Election2026 } from '../components/Election2026';
 import { LegislatorVotes } from '../components/LegislatorVotes';
+import { MayorCouncilSplit } from '../components/MayorCouncilSplit';
 import { PartyTag } from '../components/PartyTag';
 import { SplitTicket } from '../components/SplitTicket';
 import { VoteTrends } from '../components/VoteTrends';
@@ -36,8 +37,26 @@ export function ElectionsView({ data, current, onSelect }: ViewContext) {
       {sub === 'results' ? (current ? <CountyResults county={current} data={data} /> : <NationalResults data={data} onSelect={onSelect} />) : null}
       {sub === 'trend' ? <VoteTrends data={data} selected={focus} onSelect={onSelect} /> : null}
       {sub === 'legislators' ? <LegislatorVotes county={focus} /> : null}
-      {sub === 'split' ? <SplitTicket county={focus} /> : null}
+      {sub === 'split' ? <SplitTab data={data} county={focus} onSelect={onSelect} /> : null}
       {sub === 'demographics' ? <Demographics county={focus} /> : null}
+    </div>
+  );
+}
+
+/** 分裂投票：兩種組合。立委×總統是既有資料（2012–2024）；縣市長×議員只有 2026 這一屆。 */
+function SplitTab({ data, county, onSelect }: { data: CountiesResponse; county: string | null; onSelect: (county: string) => void }) {
+  const [kind, setKind] = useParam<'legislator' | 'mayor_council'>('split', 'mayor_council', ['legislator', 'mayor_council']);
+  return (
+    <div className="view-stack">
+      <div className="segmented is-wrap" role="group" aria-label="比較組合">
+        <button type="button" aria-pressed={kind === 'mayor_council'} onClick={() => setKind('mayor_council')}>
+          縣市長 × 議員（2026）
+        </button>
+        <button type="button" aria-pressed={kind === 'legislator'} onClick={() => setKind('legislator')}>
+          立委 × 總統 × 政黨票
+        </button>
+      </div>
+      {kind === 'mayor_council' ? <MayorCouncilSplit data={data} county={county} onSelect={onSelect} /> : <SplitTicket county={county} />}
     </div>
   );
 }
