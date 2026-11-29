@@ -88,6 +88,8 @@ if [[ ! -d node_modules || package-lock.json -nt node_modules/.package-lock.json
 fi
 
 node scripts/snapshot.mjs
+# 2026 九合一結果（縣市長＋議員＋公投）。腳本抓不到時不寫檔，沿用上一份，不影響其他資料。
+node scripts/election-2026.mjs || echo "election-2026.mjs failed; keeping the previous election-2026.json"
 # 16 government sites: one bad day should not block the election snapshot.
 # 2026-10-23：教育部統計處連線逾時，整份 80 個指標沿用舊檔。抖一下就整天不更新太虧，
 # 所以失敗先等 5 分鐘再試一次（腳本內部已有逐請求 3 次重試，這一層擋的是「對方主機短暫維修」）。

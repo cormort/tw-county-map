@@ -422,3 +422,96 @@ export interface SplitTicketResponse {
     party_list: PartyBucket;
   }[];
 }
+
+/* ---------- /election-2026（scripts/election-2026.mjs 產生） ---------- */
+
+export interface Election2026Candidate {
+  name: string;
+  party: string;
+  votes: number;
+  pct: number;
+  elected: boolean;
+}
+
+export interface Election2026Previous {
+  year: number;
+  winner: string | null;
+  winner_party: string | null;
+  margin: number | null;
+  margin_pct: number | null;
+  candidates: { name: string; party: string; votes: number; pct: number; elected?: boolean }[];
+}
+
+export interface Election2026Council {
+  total_seats: number;
+  districts: number;
+  seats: Record<string, number>;
+  votes: Record<string, number>;
+}
+
+export interface Election2026Bracket {
+  name: string;
+  party: string;
+  votes: number;
+  pct: number;
+}
+
+export interface Election2026County {
+  county: string;
+  code: string;
+  winner: Election2026Bracket | null;
+  runner_up: Election2026Bracket | null;
+  margin: number | null;
+  margin_pct: number | null;
+  electorate: number | null;
+  cast: number | null;
+  valid: number | null;
+  invalid: number | null;
+  turnout: number | null;
+  candidates: Election2026Candidate[];
+  previous: Election2026Previous | null;
+  /** 換人又換黨（真正的政黨輪替） */
+  flipped: boolean;
+  /** 同一人换黨籍登記，不計入翻轉 */
+  party_switch: boolean;
+  council: Election2026Council | null;
+}
+
+export interface Election2026Response {
+  meta: Meta;
+  info: {
+    name: string;
+    vote_date: string;
+    counted_at: string | null;
+    note: string;
+    council_note: string;
+  };
+  mayor: {
+    national: {
+      seats: Record<string, number>;
+      seat_total: number;
+      electorate: number;
+      cast: number;
+      valid: number;
+      turnout: number | null;
+      flipped: string[];
+      flipped_to: Record<string, string[]>;
+      party_switch: string[];
+    };
+    counties: Election2026County[];
+  };
+  council: {
+    national: { total_seats: number; seats: Record<string, number>; votes: Record<string, number> };
+  };
+  referendum: {
+    case_no: number;
+    title: string;
+    agree: number;
+    disagree: number;
+    valid: number;
+    electorate: number | null;
+    turnout: number | null;
+    threshold: number | null;
+    passed: boolean;
+  } | null;
+}

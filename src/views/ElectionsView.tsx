@@ -3,6 +3,7 @@ import type { CountiesResponse, CountyElection, CountyElectionKey, CountyItem, C
 import { ChoroplethMap } from '../components/ChoroplethMap';
 import { CouncilSeats } from '../components/CouncilSeats';
 import { Demographics } from '../components/Demographics';
+import { Election2026 } from '../components/Election2026';
 import { LegislatorVotes } from '../components/LegislatorVotes';
 import { PartyTag } from '../components/PartyTag';
 import { SplitTicket } from '../components/SplitTicket';
@@ -14,8 +15,9 @@ import { partyVotes } from '../lib/metrics';
 import { partyStyle } from '../lib/parties';
 import { SubTabs, type ViewContext } from './shared';
 
-type Sub = 'results' | 'trend' | 'legislators' | 'split' | 'demographics';
+type Sub = 'nine' | 'results' | 'trend' | 'legislators' | 'split' | 'demographics';
 const SUBS: { key: Sub; label: string }[] = [
+  { key: 'nine', label: '2026 九合一' },
   { key: 'results', label: '選舉結果' },
   { key: 'trend', label: '得票趨勢' },
   { key: 'legislators', label: '立委得票' },
@@ -23,13 +25,14 @@ const SUBS: { key: Sub; label: string }[] = [
   { key: 'demographics', label: '人口與得票' },
 ];
 
-/** 選舉：縣市長與總統結果（縣市視角另有議員席次、區域立委），以及歷屆趨勢、立委、分裂投票、人口結構分析 */
+/** 選舉：2026 九合一（縣市長／議員／公投）、歷屆縣市長與總統結果（縣市視角另有議員席次、區域立委），以及歷屆趨勢、立委、分裂投票、人口結構分析 */
 export function ElectionsView({ data, current, onSelect }: ViewContext) {
-  const [sub, setSub] = useParam<Sub>('sub', 'results', SUBS.map((s) => s.key));
+  const [sub, setSub] = useParam<Sub>('sub', 'nine', SUBS.map((s) => s.key));
   const focus = current?.county ?? null;
   return (
     <div className="view-stack">
       <SubTabs label="選舉分析" tabs={SUBS} value={sub} onChange={setSub} />
+      {sub === 'nine' ? <Election2026 data={data} county={focus} onSelect={onSelect} /> : null}
       {sub === 'results' ? (current ? <CountyResults county={current} data={data} /> : <NationalResults data={data} onSelect={onSelect} />) : null}
       {sub === 'trend' ? <VoteTrends data={data} selected={focus} onSelect={onSelect} /> : null}
       {sub === 'legislators' ? <LegislatorVotes county={focus} /> : null}
