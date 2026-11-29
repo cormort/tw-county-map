@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
-import type { CountiesResponse, TrendPoint, TrendType } from '../api/types';
+import { buildUrl } from '../api/client';
+import type { CountiesResponse, Election2026Response, TrendPoint, TrendType } from '../api/types';
+import { withMayor2026 } from '../lib/electionTrends';
 import { partyStyle, sortParties } from '../lib/parties';
+import { useApi } from '../hooks/useApi';
 import { ChoroplethMap } from './ChoroplethMap';
 
 type Measure = 'votes' | 'pct';
@@ -182,10 +185,15 @@ function TrendChart({ points, parties, measure, title }: { points: TrendPoint[];
 }
 
 /**
- * 得票趨勢：總統（2012–2024）、縣市長（2009／10–2022）、不分區政黨票（2012–2024）各黨歷次得票與增減，
+ * 得票趨勢：總統（2012–2024）、縣市長（2009／10–2026）、不分區政黨票（2012–2024）各黨歷次得票與增減，
  * 標出增減方向改變（轉折）的年份；地圖為所選政黨最近一次的增減率。
+ *
+ * 縣市長 2026 那一筆不在 `counties.json`（快照只到 2022），由 `withMayor2026()` 從
+ * `election-2026.json` 接進來，所以地圖標題與表格會自動變成「2022 → 2026」。
  */
-export function VoteTrends({ data, selected, onSelect }: { data: CountiesResponse; selected: string | null; onSelect: (county: string) => void }) {
+export function VoteTrends({ data: raw, selected, onSelect }: { data: CountiesResponse; selected: string | null; onSelect: (county: string) => void }) {
+  const election2026 = useApi<Election2026Response>(buildUrl('/election-2026'));
+  const data = useMemo(() => withMayor2026(raw, election2026.data), [raw, election2026.data]);
   const [type, setType] = useState<TrendType>('president');
   const [measure, setMeasure] = useState<Measure>('votes');
   const national = useMemo(() => nationalPoints(data, type), [data, type]);
