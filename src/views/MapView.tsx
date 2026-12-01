@@ -10,7 +10,7 @@ import { MetricPicker } from '../components/MetricPicker';
 import { PartyTag } from '../components/PartyTag';
 import { Tip, noteText } from '../components/Tip';
 import { useParam } from '../hooks/useParam';
-import { colorAt, type ScaleName } from '../lib/colorScales';
+import { colorAt, swatch, type ScaleName } from '../lib/colorScales';
 import { downloadCsv } from '../lib/csv';
 import { num, numOrDash, perArea, ratio, RATE_UNIT, isRate } from '../lib/format';
 import { formatMetric, formatterOf, valuesOf, type Metric } from '../lib/metrics';
@@ -34,6 +34,7 @@ const SCALES: { key: ScaleName; label: string }[] = [
   { key: 'YlOrRd', label: '紅' },
   { key: 'Blues', label: '藍' },
   { key: 'Greens', label: '綠' },
+  { key: 'Dual', label: '雙色' },
   { key: 'Hot', label: '熱力' },
 ];
 const TOP_N = ['10', '全部'];
@@ -61,6 +62,8 @@ export function MapView({ data, metrics, current, onSelect, goView, custom }: Vi
   const [mode, setMode] = useParam<Mode>('sub', 'map', MODES.map((m) => m.key));
   const [scale, setScale] = useParam<ScaleName>('scale', 'YlOrRd', SCALES.map((x) => x.key));
   const [shade, setShade] = useParam<'linear' | 'rank'>('shade', 'linear', ['linear', 'rank']);
+  // 簡報底：地圖換成黑底＋白細框，截圖直接貼簡報用；不動其他版面
+  const [skin, setSkin] = useParam<'plain' | 'deck'>('skin', 'plain', ['plain', 'deck']);
   const regionName = useContext(RegionContext);
   const regionFirst = useContext(RegionFirstContext);
   const [showCustom, setShowCustom] = useState(false);
@@ -105,7 +108,7 @@ export function MapView({ data, metrics, current, onSelect, goView, custom }: Vi
               <div className="segmented scale-picker" role="group" aria-label="地圖配色">
                 {SCALES.map((s) => (
                   <button key={s.key} type="button" aria-pressed={scale === s.key} onClick={() => setScale(s.key)} title={`${s.label}色系`}>
-                    <i style={{ background: `linear-gradient(90deg, ${colorAt(s.key, 0.1)}, ${colorAt(s.key, 0.9)})` }} aria-hidden="true" />
+                    <i style={{ background: swatch(s.key) }} aria-hidden="true" />
                     <span className="sr-only">{s.label}色系</span>
                   </button>
                 ))}
@@ -116,6 +119,17 @@ export function MapView({ data, metrics, current, onSelect, goView, custom }: Vi
                 <button type="button" aria-pressed={shade === 'linear'} onClick={() => setShade('linear')} title="依數值大小線性上色">數值</button>
                 <button type="button" aria-pressed={shade === 'rank'} onClick={() => setShade('rank')} title="依排名上色：極端值不會讓大部分縣市變成同一種淺色">排名</button>
               </div>
+            ) : null}
+            {mode === 'map' ? (
+              <button
+                type="button"
+                className="deck-toggle"
+                aria-pressed={skin === 'deck'}
+                onClick={() => setSkin(skin === 'deck' ? 'plain' : 'deck')}
+                title="簡報底：黑底、白細框、隱藏插圖標籤，適合截圖貼簡報"
+              >
+                簡報底
+              </button>
             ) : null}
           </div>
           {mode === 'map' ? (
@@ -130,6 +144,7 @@ export function MapView({ data, metrics, current, onSelect, goView, custom }: Vi
               onSelect={onSelect}
               colorOf={metric.partyOf ? (county) => { const p = winnerOf(county); return p ? partyStyle(p).color : null; } : undefined}
               legendItems={metric.partyOf ? WINNER_LEGEND : undefined}
+              deck={skin === 'deck'}
               formatCounty={metric.partyOf ? (county) => {
                 const cand = metric.election ? allItems.find((x) => x.county === county)?.elections[metric.election].candidates[0] : null;
                 return cand ? `${county}：${cand.party}（${cand.name} ${cand.pct.toFixed(2)}%）` : `${county}：無資料`;

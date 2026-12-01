@@ -1,5 +1,5 @@
 import { useContext, useMemo, useState } from 'react';
-import { colorAt, gradient, type ScaleName } from '../lib/colorScales';
+import { colorAt, DUAL_COLORS, gradient, isDual, median, type ScaleName } from '../lib/colorScales';
 import { REGIONS } from './CountyOptions';
 import { pathBox, REGION_ZOOMS, RegionContext, RegionFirstContext } from '../lib/regionZoom';
 
@@ -36,6 +36,7 @@ export function ChoroplethMap({
   formatCounty,
   legendItems,
   rankScale = false,
+  deck = false,
 }: {
   items: { county: string; path: string }[];
   values: Map<string, number | null>;
@@ -62,6 +63,8 @@ export function ChoroplethMap({
   legendItems?: { label: string; color: string }[];
   /** 依排名（分位數）上色，避免極端值讓大部分縣市顯示成同一種淺色 */
   rankScale?: boolean;
+  /** 簡報底：黑底、白細框、隱藏插圖標籤（截圖直接貼簡報用） */
+  deck?: boolean;
 }) {
   const [hover, setHover] = useState<string | null>(null);
 
@@ -78,6 +81,13 @@ export function ChoroplethMap({
     }
     return { min: lo, max: hi, hasNums: nums.length > 0 };
   }, [values, diverging]);
+
+  // 二分色階（簡報風）：以中位數切兩級。圖例、上色都用同一個門檻，
+  // 所以拉出來算一次；diverging（時間差異）有自己的 0 為中心邏輯，不套用。
+  const dualSplit = useMemo(
+    () => (isDual(scale) && !diverging ? median([...values.values()].filter((v): v is number => Number.isFinite(v))) : null),
+    [scale, diverging, values],
+  );
 
   const pathByCounty = useMemo(() => new Map(items.map((c) => [c.county, c.path])), [items]);
   const regionName = useContext(RegionContext);
@@ -112,11 +122,13 @@ export function ChoroplethMap({
       const raw = values.get(c.county);
       const v = typeof raw === 'number' && Number.isFinite(raw) ? raw : null;
       const customColor = colorOf?.(c.county, v);
-      const fillStyle = customColor ?? (v === null ? 'var(--seat-off)' : colorAt(scale, t(v)));
+      const fillStyle = customColor ?? (v === null
+        ? 'var(--seat-off)'
+        : dualSplit !== null ? (v <= dualSplit ? DUAL_COLORS[0] : DUAL_COLORS[1]) : colorAt(scale, t(v)));
       const label = formatCounty ? formatCounty(c.county, v) : `${c.county}：${format(v)}`;
       return { county: c.county, path: c.path, fillStyle, label };
     });
-  }, [ordered, values, scale, min, max, colorOf, formatCounty, format, rankScale, diverging]);
+  }, [ordered, values, scale, min, max, colorOf, formatCounty, format, rankScale, diverging, dualSplit]);
 
   const focus = hover ?? selected ?? null;
   // inset：放大圖裡的區塊不進 Tab 順序（主地圖已經有同一個縣市，不要讓鍵盤走兩遍）
@@ -155,7 +167,7 @@ export function ChoroplethMap({
     </>
   );
   return (
-    <figure className="stat-map">
+    <figure className={`stat-map${deck ? ' is-deck' : ''}`}>
       <figcaption>{title}</figcaption>
       <svg viewBox={viewBox} role="group" aria-label={title} className={level === 'town' ? 'map-town' : undefined} style={regionFirst && zooms.length ? { order: 2 } : undefined}>
         {/* 金門、連江的插圖框 */}
@@ -207,6 +219,19 @@ export function ChoroplethMap({
               <span>{item.label}</span>
             </span>
           ))}
+        </div>
+      ) : hasNums && dualSplit !== null ? (
+        // 二分色階的圖例：兩格色塊 + 門檻（讀者要一眼知道綠藍的分界是多少）
+        <div className="stat-legend-categories" style={regionFirst && zooms.length ? { order: 1 } : undefined}>
+          <span className="legend-chip">
+            <i style={{ background: DUAL_COLORS[0] }} aria-hidden="true" />
+            <span>≤ {format(dualSplit)}</span>
+          </span>
+          <span className="legend-chip">
+            <i style={{ background: DUAL_COLORS[1] }} aria-hidden="true" />
+            <span>&gt; {format(dualSplit)}</span>
+          </span>
+          <small className="muted">以中位數分兩級</small>
         </div>
       ) : hasNums ? (
         <div className="stat-legend" style={regionFirst && zooms.length ? { order: 1 } : undefined}>

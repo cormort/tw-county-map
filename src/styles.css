@@ -500,6 +500,23 @@ th.num .tip:hover::after, th.num .tip:focus-visible::after { left: auto; right: 
 .map-hover .map-ring-halo { opacity: 0.6; stroke-width: 4px; }
 .map-hover .map-ring-line { stroke: var(--accent); stroke-width: 1.75px; }
 
+/* ---------- 簡報底（skin=deck）：黑底、白細框、無插圖標籤，截圖直接貼簡報 ---------- */
+.deck-toggle { padding: 6px 12px; font-size: var(--fs-sm); white-space: nowrap; }
+.stat-map.is-deck svg { background: #000; border-radius: 0; }
+.stat-map.is-deck .county-shape { stroke: #fff; stroke-opacity: 0.85; }
+.stat-map.is-deck .county-inset { stroke: #4b5563; stroke-dasharray: none; }
+.stat-map.is-deck .county-inset + text,
+.stat-map.is-deck .county-inset-label { display: none; }
+.stat-map.is-deck .map-outline { stroke: #fff; stroke-width: 1.6px; }
+.stat-map.is-deck .map-outline-focus { stroke: #fff; stroke-width: 3px; }
+.stat-map.is-deck .map-ring-halo { stroke: #000; }
+.stat-map.is-deck .map-selected .map-ring-line { stroke: #fff; }
+.stat-map.is-deck .map-hover .map-ring-line { stroke: #93c5fd; }
+.stat-map.is-deck .stat-map-north-label { display: none; }
+.stat-map.is-deck .stat-map-north { border-color: #4b5563; }
+.stat-map.is-deck .stat-map-north svg { background: #000; }
+.stat-map.is-deck .stat-legend i, .stat-map.is-deck .legend-chip i { border-color: #4b5563; }
+
 /* 鄉鎮地圖：地圖佔滿整個寬度，排行放到下面分欄 */
 .county-layout { display: grid; grid-template-columns: minmax(280px, 420px) minmax(0, 1fr); gap: var(--space-4); align-items: start; }
 .county-layout > * { min-width: 0; }
