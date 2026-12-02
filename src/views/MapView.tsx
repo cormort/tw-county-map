@@ -1,4 +1,4 @@
-import { useContext, useMemo, useState } from 'react';
+import { useContext, useMemo, useRef, useState } from 'react';
 import { Download, Upload } from 'lucide-react';
 import { buildUrl } from '../api/client';
 import type { CountiesResponse, CountyElection, CountyItem, CountyStatsResponse, DemographicsResponse, PopulationTrendResponse } from '../api/types';
@@ -12,6 +12,8 @@ import { Tip, noteText } from '../components/Tip';
 import { useParam } from '../hooks/useParam';
 import { colorAt, swatch, type ScaleName } from '../lib/colorScales';
 import { downloadCsv } from '../lib/csv';
+import { backgroundOf, exportMapImage, type ExportFormat } from '../lib/exportMap';
+import { legendSpec } from '../lib/mapLegend';
 import { num, numOrDash, perArea, ratio, RATE_UNIT, isRate } from '../lib/format';
 import { formatMetric, formatterOf, valuesOf, type Metric } from '../lib/metrics';
 import { noteFor } from '../lib/metricNotes';
@@ -43,6 +45,11 @@ const WINNER_LEGEND = ['民主進步黨', '中國國民黨', '台灣民眾黨', 
 /** 縣市明細上方方塊已經列出的人口基本數字，明細表格不再重複 */
 const BASIC_KEYS = new Set(['population', 'households', 'area_km2', 'density', 'elderly', 'elderly_ratio']);
 
+/** 檔名：Windows／macOS 都不吃這幾個字元，換成底線（指標名有「／」「%」的很多） */
+function fileSafe(name: string): string {
+  return name.replace(/[\\/:*?"<>|%（）/\s]+/g, (m) => (/\s/.test(m) ? '_' : '')) || 'map';
+}
+
 /** 名次：由高到低第幾名（並列同名次） */
 function rankOf(metric: Metric, items: CountyItem[], county: CountyItem): { rank: number; total: number } | null {
   const v = metric.value(county);
@@ -67,6 +74,10 @@ export function MapView({ data, metrics, current, onSelect, goView, custom }: Vi
   const regionName = useContext(RegionContext);
   const regionFirst = useContext(RegionFirstContext);
   const [showCustom, setShowCustom] = useState(false);
+  // 輸出圖檔：把畫面上的地圖 svg（含簡報底與目前配色）存成 PNG／SVG
+  const mapRef = useRef<HTMLDivElement>(null);
+  const [exporting, setExporting] = useState<ExportFormat | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
   const allItems = data.items;
   // 視角選了分區（且沒選縣市）：統計、排行、右欄都只算這個分區的縣市；地圖仍畫全部
   const regionList = REGIONS.find((r) => r.name === regionName)?.counties ?? [];
@@ -80,6 +91,28 @@ export function MapView({ data, metrics, current, onSelect, goView, custom }: Vi
   const winnerOf = (county: string) => {
     const c = allItems.find((x) => x.county === county);
     return c && metric.partyOf ? metric.partyOf(c) : null;
+  };
+
+  const exportImage = async (format: ExportFormat) => {
+    const svg = mapRef.current?.querySelector('svg');
+    if (!svg) return;
+    setExportError(null);
+    setExporting(format);
+    try {
+      const deck = skin === 'deck';
+      await exportMapImage(svg as SVGSVGElement, {
+        format,
+        filename: fileSafe(`${metric.label}${deck ? '（簡報底）' : ''}`),
+        background: backgroundOf(svg as SVGSVGElement, deck),
+        title: metric.label,
+        legend: legendSpec(mapValues.values(), scale, formatterOf(metric), metric.partyOf ? WINNER_LEGEND : undefined),
+        deck,
+      });
+    } catch (e) {
+      setExportError(e instanceof Error ? e.message : '未知錯誤');
+    } finally {
+      setExporting(null);
+    }
   };
 
   return (
@@ -131,9 +164,23 @@ export function MapView({ data, metrics, current, onSelect, goView, custom }: Vi
                 簡報底
               </button>
             ) : null}
+            {mode === 'map' ? (
+              <div className="segmented export-actions" role="group" aria-label="輸出圖檔">
+                <button type="button" onClick={() => exportImage('png')} disabled={exporting !== null} title="匯出 PNG（2 倍尺寸，直接貼簡報）">
+                  {exporting === 'png' ? '匯出中…' : 'PNG'}
+                </button>
+                <button type="button" onClick={() => exportImage('svg')} disabled={exporting !== null} title="匯出 SVG（向量，放大不失真）">
+                  {exporting === 'svg' ? '匯出中…' : 'SVG'}
+                </button>
+              </div>
+            ) : null}
           </div>
+          {exportError ? (
+            <p className="export-error" role="alert">匯出失敗：{exportError}</p>
+          ) : null}
           {mode === 'map' ? (
-            <ChoroplethMap
+            <div className="map-export-target" ref={mapRef}>
+              <ChoroplethMap
               items={allItems}
               values={mapValues}
               scale={scale}
@@ -150,6 +197,7 @@ export function MapView({ data, metrics, current, onSelect, goView, custom }: Vi
                 return cand ? `${county}：${cand.party}（${cand.name} ${cand.pct.toFixed(2)}%）` : `${county}：無資料`;
               } : undefined}
             />
+            </div>
           ) : mode === 'ranking' ? (
             focus && hasTownData(metric.key) ? (
               <TownRanking metric={metric} county={focus} goView={goView} items={items} focus={focus} onSelect={onSelect} />

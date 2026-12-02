@@ -56,6 +56,11 @@ export function swatch(scale: ScaleName): string {
   return `linear-gradient(90deg, ${colorAt(scale, 0.1)}, ${colorAt(scale, 0.9)})`;
 }
 
+/** 色階的停點（畫圖例、做匯出時的漸層都用這一份） */
+export function stopsOf(scale: ScaleName): string[] {
+  return STOPS[scale] ?? STOPS.YlOrRd;
+}
+
 /** 中位數（偶數筆取中間兩筆平均）；沒有有效數字回 null */
 export function median(values: number[]): number | null {
   const nums = values.filter((v) => Number.isFinite(v)).sort((a, b) => a - b);

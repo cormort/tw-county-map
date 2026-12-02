@@ -502,9 +502,11 @@ th.num .tip:hover::after, th.num .tip:focus-visible::after { left: auto; right: 
 
 /* ---------- 簡報底（skin=deck）：黑底、白細框、無插圖標籤，截圖直接貼簡報 ---------- */
 .deck-toggle { padding: 6px 12px; font-size: var(--fs-sm); white-space: nowrap; }
+.export-actions button { padding: 6px 10px; font-size: var(--fs-sm); }
+.export-error { margin: 0; font-size: var(--fs-sm); color: var(--error); }
 .stat-map.is-deck svg { background: #000; border-radius: 0; }
 .stat-map.is-deck .county-shape { stroke: #fff; stroke-opacity: 0.85; }
-.stat-map.is-deck .county-inset { stroke: #4b5563; stroke-dasharray: none; }
+.stat-map.is-deck .county-inset { display: none; }
 .stat-map.is-deck .county-inset + text,
 .stat-map.is-deck .county-inset-label { display: none; }
 .stat-map.is-deck .map-outline { stroke: #fff; stroke-width: 1.6px; }
