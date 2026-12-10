@@ -216,8 +216,11 @@ export function OverviewView({ data, metrics, current: county, onSelect, scope }
     }
     return [...votes.values()].sort((a, b) => b.votes - a.votes).map((x) => ({ ...x, pct: (x.votes / valid) * 100 }));
   })();
+  // 縣市長用最近一次（2026）；2026 結果沒載到時退回 2022（withElection2026 只在 22 縣市都齊時才接上）
+  const mayorKey = items[0]?.elections.mayor_2026 ? 'mayor_2026' : 'mayor_2022';
+  const mayorYear = mayorKey.slice(-4);
   const mayorSeats = [...items.reduce((m, c) => {
-    const p = c.elections.mayor_2022.candidates[0]?.party ?? '—';
+    const p = c.elections[mayorKey].candidates[0]?.party ?? '—';
     return m.set(p, (m.get(p) ?? 0) + 1);
   }, new Map<string, number>())].sort((a, b) => b[1] - a[1]);
 
@@ -234,7 +237,7 @@ export function OverviewView({ data, metrics, current: county, onSelect, scope }
       income: avg('income'), elderly: avg('elderly_ratio'), beds: avg('beds_per10k'), revenue: avg('own_revenue_ratio') };
   });
 
-  const mayor = county?.elections.mayor_2022.candidates[0];
+  const mayor = county?.elections[mayorKey].candidates[0];
   const groups = GROUPS.map((g) => ({ ...g, list: g.keys.map((k) => byKey.get(k)).filter((m): m is Metric => !!m) })).filter((g) => g.list.length);
 
   return (
@@ -242,7 +245,7 @@ export function OverviewView({ data, metrics, current: county, onSelect, scope }
       {county ? (
         <div className="print-only-banner">
           <h1>{county.county}施政重點成績單與治理概況</h1>
-          <p>首長：{mayor?.name ?? '—'}（{mayor?.party}）｜ 2022 當選得票率：{mayor?.pct.toFixed(2)}%</p>
+          <p>首長：{mayor?.name ?? '—'}（{mayor?.party}）｜ {mayorYear} 當選得票率：{mayor?.pct.toFixed(2)}%</p>
         </div>
       ) : null}
 
@@ -375,22 +378,22 @@ export function OverviewView({ data, metrics, current: county, onSelect, scope }
         <div className="overview-grid">
           {county ? (
             <div className="overview-card">
-              <span className="overview-label">2022 縣市長當選</span>
+              <span className="overview-label">{mayorYear} 縣市長當選</span>
               <b className="overview-value">{mayor?.name ?? '—'}</b>
               <span className="overview-meta">
                 <span style={{ color: partyStyle(mayor?.party ?? '').color }}>{mayor?.party}</span>
-                <span className="muted">得票率 {mayor?.pct.toFixed(2)}%，領先 {county.elections.mayor_2022.margin_pct?.toFixed(2)} 個百分點</span>
+                <span className="muted">得票率 {mayor?.pct.toFixed(2)}%，領先 {county.elections[mayorKey].margin_pct?.toFixed(2)} 個百分點</span>
               </span>
             </div>
           ) : (
             <div className="overview-card">
-              <span className="overview-label">2022 縣市長當選席次</span>
+              <span className="overview-label">{mayorYear} 縣市長當選席次</span>
               <ol className="extremes-list">
                 {mayorSeats.map(([party, n]) => <li key={party}><span style={{ color: partyStyle(party).color }}>{party}</span><span className="muted">{n} 席</span></li>)}
               </ol>
             </div>
           )}
-          {['mayor_2022.turnout', 'president_2024.turnout'].map((k) => byKey.get(k)).filter((m): m is Metric => !!m).map(card)}
+          {[`${mayorKey}.turnout`, 'president_2024.turnout'].map((k) => byKey.get(k)).filter((m): m is Metric => !!m).map(card)}
           {county ? (
             <div className="overview-card">
               <span className="overview-label">2024 總統在地第一名</span>
