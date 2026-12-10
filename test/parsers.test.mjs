@@ -396,3 +396,10 @@ test('parseA1Rows：一事故一列（順位 1）、依發生地點歸縣市、�
   assert.equal(r.pedestrian['新北市'], 0);
   assert.throws(() => parseA1Rows([['發生年度']]), /缺欄位/);
 });
+
+test('部會預設的指標 key 都存在（打錯字會讓該部會少一個指標而不自知）', async () => {
+  const { MINISTRIES } = await import('../src/lib/ministries.ts');
+  const stats = JSON.parse(await readFile(new URL('../public/data/county-stats.json', import.meta.url), 'utf8'));
+  const known = new Set([...stats.fields.map((f) => f.key), 'population', 'households', 'area_km2', 'density', 'elderly', 'elderly_ratio', 'voting_age', 'voting_age_ratio']);
+  assert.deepEqual(MINISTRIES.flatMap((m) => m.keys.filter((k) => !known.has(k)).map((k) => `${m.name}:${k}`)), []);
+});

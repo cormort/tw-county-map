@@ -1,7 +1,8 @@
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useContext, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { ChevronDown, Search, X } from 'lucide-react';
 import { TOPICS, type Metric } from '../lib/metrics';
 import { noteText } from './Tip';
+import { MinistryContext } from '../lib/ministries';
 
 /** 搜尋時「台／臺」視為同一字，空白切成多個關鍵字（全部都要出現） */
 const normalize = (s: string) => s.replace(/台/g, '臺').toLowerCase();
@@ -28,6 +29,10 @@ export function MetricPicker({ label, metrics, value, onChange, id }: {
   const listRef = useRef<HTMLUListElement>(null);
   const listId = useId();
   const current = metrics.find((m) => m.key === value);
+  // 選了部會：多一顆「〈部會〉」篩選，打開選單時預設選它（topic 用部會名稱，不會跟主題撞名）
+  const ministry = useContext(MinistryContext);
+  const ministryKeys = useMemo(() => new Set(ministry?.keys), [ministry]);
+  const hasMinistry = Boolean(ministry && metrics.some((m) => ministryKeys.has(m.key)));
 
   const topics = useMemo(() => {
     const present = new Set(metrics.map((m) => m.category));
@@ -37,16 +42,17 @@ export function MetricPicker({ label, metrics, value, onChange, id }: {
   const filtered = useMemo(() => {
     const tokens = normalize(query).split(/\s+/).filter(Boolean);
     return metrics.filter((m) => {
-      if (topic && m.category !== topic) return false;
+      if (topic && topic === ministry?.name) { if (!ministryKeys.has(m.key)) return false; }
+      else if (topic && m.category !== topic) return false;
       const hay = normalize(`${m.category} ${m.subcategory ?? ''} ${m.label} ${m.unit}`);
       return tokens.every((t) => hay.includes(t));
     });
-  }, [metrics, query, topic]);
+  }, [metrics, query, topic, ministry, ministryKeys]);
 
   // 每次打開都從「全部」開始，游標停在目前的指標
   const openPicker = () => {
     setQuery('');
-    setTopic('');
+    setTopic(hasMinistry ? ministry!.name : '');
     setOpen(true);
   };
   useEffect(() => {
@@ -116,8 +122,9 @@ export function MetricPicker({ label, metrics, value, onChange, id }: {
               <X aria-hidden="true" />
             </button>
           </div>
-          {topics.length > 1 ? (
+          {topics.length > 1 || hasMinistry ? (
             <div className="metric-picker-topics" role="group" aria-label="主題">
+              {hasMinistry ? <button type="button" aria-pressed={topic === ministry!.name} onClick={() => setTopic(ministry!.name)}>★ {ministry!.name}</button> : null}
               <button type="button" aria-pressed={topic === ''} onClick={() => setTopic('')}>全部</button>
               {topics.map((t) => (
                 <button key={t} type="button" aria-pressed={topic === t} onClick={() => setTopic(t)}>{t}</button>
@@ -126,7 +133,7 @@ export function MetricPicker({ label, metrics, value, onChange, id }: {
           ) : null}
           <ul className="metric-picker-list" role="listbox" id={listId} ref={listRef} aria-label={label}>
             {filtered.length ? filtered.map((m, i) => {
-              const group = topic ? m.subcategory ?? '' : `${m.category}${m.subcategory && m.subcategory !== m.category ? `・${m.subcategory}` : ''}`;
+              const group = topic && topic !== ministry?.name ? m.subcategory ?? '' : `${m.category}${m.subcategory && m.subcategory !== m.category ? `・${m.subcategory}` : ''}`;
               const head = group !== lastGroup ? group : '';
               lastGroup = group;
               return (

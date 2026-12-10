@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useContext, useMemo, useState } from 'react';
 import { Printer } from 'lucide-react';
 import { buildUrl } from '../api/client';
 import type { CountyItem, CountyTrendsResponse, DemographicsResponse, PopulationTrendResponse } from '../api/types';
 import { REGIONS, SIX_METROS } from '../components/CountyOptions';
+import { MinistryContext } from '../lib/ministries';
 import { Tip, noteText } from '../components/Tip';
 import { useApi } from '../hooks/useApi';
 import { num, RATE_UNIT } from '../lib/format';
@@ -15,7 +16,7 @@ import { SubTabs, type ViewContext } from './shared';
  * 總覽：每張卡片＝數值、排名、與比較基準的差、近年趨勢線；縣市視角另有強弱項成績單與區內鄉鎮落差。
  * 分組與指標寫死在這裡（這一頁的重點就是「挑過的」指標，不是全部列出）。
  */
-const GROUPS: { id: string; title: string; keys: string[] }[] = [
+const BASE_GROUPS: { id: string; title: string; keys: string[] }[] = [
   { id: 'pop', title: '人口動態', keys: ['population', 'pop_growth_rate', 'net_migration_rate', 'births', 'death_rate', 'elderly_ratio', 'aging_speed', 'old_dependency', 'new_residents_per1000', 'indigenous_ratio'] },
   { id: 'edu', title: '少子化與教育', keys: ['birth_rate', 'age_preschool', 'age_primary', 'primary_outlook', 'young_dependency', 'schools_primary', 'pupils_per_primary_school', 'schools_college'] },
   { id: 'health', title: '醫療與長照', keys: ['beds_per10k', 'physicians_per10k', 'ltc_per1000_elderly', 'ltc_points', 'nhi_coverage'] },
@@ -37,6 +38,10 @@ const isRateMetric = (m: Metric) => m.kind === 'rate' || RATE_UNIT.test(m.unit);
 const diffText = (m: Metric, d: number) => (m.unit === '%' ? `${num(Math.abs(d), 2)} 個百分點` : formatMetric(m, Math.abs(d)));
 
 export function OverviewView({ data, metrics, current: county, onSelect, scope }: ViewContext) {
+  // 選了部會：該部會的指標排第一組，強弱項成績單只看這組
+  const ministry = useContext(MinistryContext);
+  const GROUPS = ministry ? [{ id: 'ministry', title: `${ministry.name}關注指標`, keys: ministry.keys }, ...BASE_GROUPS] : BASE_GROUPS;
+  const scoreGroups = ministry ? GROUPS.slice(0, 1) : GROUPS;
   const items = data.items;
   const trends = useApi<CountyTrendsResponse>(buildUrl('/county-trends'));
   const popTrend = useApi<PopulationTrendResponse>(buildUrl('/population-trend'));
@@ -94,7 +99,7 @@ export function OverviewView({ data, metrics, current: county, onSelect, scope }
   const scorecard = useMemo(() => {
     if (!county) return null;
     const scored: { metric: Metric; rank: number; total: number; strength: boolean; better: 'higher' | 'lower'; diff: number; value: number; score: number }[] = [];
-    for (const g of GROUPS) {
+    for (const g of scoreGroups) {
       for (const k of g.keys) {
         const m = byKey.get(k);
         if (!m || !isRateMetric(m)) continue;

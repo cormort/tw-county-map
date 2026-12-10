@@ -18,6 +18,7 @@ import { ElectionsView } from './views/ElectionsView';
 import { PopulationView } from './views/PopulationView';
 import type { View, ViewContext } from './views/shared';
 import { RegionContext, RegionFirstContext } from './lib/regionZoom';
+import { MINISTRIES, MinistryContext, ministryOf } from './lib/ministries';
 
 /** 「我的縣市」存在瀏覽器裡：縣市首長每次進來直接看到自己的縣市，不用再選一次 */
 const HOME_KEY = 'tw-county-map:home';
@@ -62,6 +63,17 @@ export function App() {
       setRegionParam('');
       setScope(value);
     }
+  };
+
+  // 部會預設檢視：換部會時把地圖指標換成該部會的第一個，並重掛分頁讓它們重讀網址
+  const [ministryName, setMinistryName] = useParam<string>('ministry', '', MINISTRIES.map((m) => m.name));
+  const ministry = ministryOf(ministryName);
+  const changeMinistry = (name: string) => {
+    const next = ministryOf(name);
+    const params = new URLSearchParams(window.location.search);
+    if (next) params.set('metric', next.keys[0]);
+    window.history.replaceState(null, '', `${window.location.pathname}?${params}`);
+    setMinistryName(name);
   };
 
   const res = useApi<CountiesResponse>(buildUrl('/counties'));
@@ -163,6 +175,13 @@ export function App() {
             {home && scope !== home ? (
               <button type="button" id="scope-go-home" className="link-button" onClick={() => setScope(home)}>回到{home}</button>
             ) : null}
+            <label className="scope-select">
+              <span>部會</span>
+              <select id="ministry-select" value={ministryName} onChange={(event) => changeMinistry(event.target.value)}>
+                <option value="">不限</option>
+                {MINISTRIES.map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}
+              </select>
+            </label>
             {scope !== NATIONAL ? (
               <button type="button" id="scope-national" className="link-button" onClick={() => changeScope(NATIONAL)}>看全國</button>
             ) : null}
@@ -178,7 +197,7 @@ export function App() {
         </nav>
       </header>
       <DataFreshness stats={stats.data} />
-      <main className="page"><RegionContext.Provider value={region}><RegionFirstContext.Provider value={Boolean(regionParam)}>{body}</RegionFirstContext.Provider></RegionContext.Provider></main>
+      <main className="page" key={ministryName}><MinistryContext.Provider value={ministry}><RegionContext.Provider value={region}><RegionFirstContext.Provider value={Boolean(regionParam)}>{body}</RegionFirstContext.Provider></RegionContext.Provider></MinistryContext.Provider></main>
       {counties ? (
         <footer className="app-footer">
           <Sources data={counties} stats={stats.data} snapshotAt={snapshotAt} />
