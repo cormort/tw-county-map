@@ -17,6 +17,7 @@ import { parseSchoolRows } from '../scripts/sources/education.mjs';
 import { parseElecRows } from '../scripts/sources/electricity.mjs';
 import { parseNpCsv, parseNpRows } from '../scripts/sources/pension.mjs';
 import { parseGcisRows } from '../scripts/sources/business.mjs';
+import { parseA1Rows } from '../scripts/sources/traffic.mjs';
 import { parseNdcCsv, parseDebtRows } from '../scripts/sources/fiscal.mjs';
 import { parseNhiRows } from '../scripts/sources/health-insurance.mjs';
 import { parseLaborRows } from '../scripts/sources/labor.mjs';
@@ -373,4 +374,25 @@ test('來源註冊表：id 不重複、dependsOn 指得到、provides 對得上�
   const missing = [];
   for (const s of sources) for (const key of s.provides ?? []) if (!keys.has(key)) missing.push(`${s.id}:${key}`);
   assert.deepEqual(missing, [], `provides 宣告了但資料裡沒有：${missing.join('、')}`);
+});
+
+test('parseA1Rows：一事故一列（順位 1）、依發生地點歸縣市、只算最新年度、人與車另計', () => {
+  const H = ['發生年度', '發生月份', '發生地點', '事故類型及型態大類別名稱', '死亡受傷人數', '當事者順位'];
+  const r = parseA1Rows([
+    H,
+    ['2026', '1', '新北市淡水區中正路', '車與車', '死亡1;受傷0', '1'],
+    ['2026', '1', '新北市淡水區中正路', '車與車', '死亡1;受傷0', '2'], // 同一事故第二位當事者，不重算
+    ['2026', '3', '臺中市神岡區國道1號', '車輛本身', '死亡2;受傷1', '1'], // 國道歸所在縣市
+    ['2026', '2', '台北市大安區', '人與車', '死亡1;受傷0', '1'], // 台→臺
+    ['2025', '12', '新北市板橋區', '車與車', '死亡5;受傷0', '1'], // 舊年度不算
+    ['資料提供日期：115年12月07日', '', '', '', '', ''],
+  ]);
+  assert.equal(r.year, '2026');
+  assert.equal(r.months, 3);
+  assert.equal(r.deaths['新北市'], 1);
+  assert.equal(r.deaths['臺中市'], 2);
+  assert.equal(r.deaths['臺北市'], 1);
+  assert.equal(r.pedestrian['臺北市'], 1);
+  assert.equal(r.pedestrian['新北市'], 0);
+  assert.throws(() => parseA1Rows([['發生年度']]), /缺欄位/);
 });

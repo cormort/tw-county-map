@@ -44,7 +44,7 @@ export async function collect(ctx) {
 3. 寫出 `public/data/county-stats.json`（`meta.sources` 記錄每個來源的狀態）
 4. 有來源改用快取時印 `[stale]`，排程腳本會轉成通知
 
-## 現有模組（22 個）
+## 現有模組（23 個）
 
 | 模組 | 內容 | 依賴 |
 | --- | --- | --- |
@@ -56,12 +56,13 @@ export async function collect(ctx) {
 | `care` | 長照 ABC 據點 | population |
 | `income` | 所得、失業率、房價所得比 | population, house-price |
 | `tax-income` | 綜所稅申報與稅額（財資中心 PDF） | — |
-| `fiscal` | 歲入歲出決算、公共債務 | population |
+| `fiscal` | 歲入歲出決算、中央補助、公共債務 | population |
 | `local-tax` | 地方稅實徵淨額（財政部統計月報 PDF） | population |
 | `electricity` | 台電縣市別用電 | population |
 | `solar` | 太陽光電、再生能源容量與購電量 | population |
 | `environment` | 垃圾、污水處理、空氣品質 | population |
 | `vehicles` | 車輛數、公共充電樁（國發會＋TDX） | population |
+| `traffic` | 警政署 A1 類交通事故（今年累計、年化死亡率） | population |
 | `business` | 公司、商業登記 | population |
 | `factories` | 產發署登記工廠名錄（zip） | population |
 | `labor` | 勞保投保人數 | population |
@@ -101,6 +102,7 @@ export async function collect(ctx) {
 | `parseLaborRows(rows, codeMap)` | `sources/labor.mjs` | 只算最新月份、代碼對不上要拋錯 |
 | `parseLvrRows(csv)` | `sources/house-price.mjs` | 只算建物、房價只看住家用並排除親友、件數照算、第二列英文欄名要跳過 |
 | `parseFactoryRows(lines)` | `sources/factories.mjs` | 縣市取「工廠市鎮鄉村里」前 3 字、缺欄要拋錯 |
+| `parseA1Rows(rows)` | `sources/traffic.mjs` | 一事故一列（順位 1）、依發生地點歸縣市、只算最新年度 |
 | `indigenousLineOf(line)` | `sources/indigenous.mjs` | 平地＋山地原住民才算、平埔與非縣市列跳過 |
 
 另外兩條「結構」測試：`id` 不重複、`dependsOn` 指得到、每個模組 `provides` 宣告的鍵真的出現在

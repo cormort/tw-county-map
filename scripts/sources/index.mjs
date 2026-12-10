@@ -26,8 +26,9 @@ import * as education from './education.mjs';
 import * as populationTrends from './population-trends.mjs';
 import * as taxIncome from './tax-income.mjs';
 import * as vehicles from './vehicles.mjs';
+import * as traffic from './traffic.mjs';
 
 export const sources = [
   medical, housePrice, farmland, population, populationChange, care, income, taxIncome, fiscal, localTax, electricity,
-  solar, environment, vehicles, business, factories, labor, pension, healthInsurance, indigenous, education, populationTrends,
+  solar, environment, vehicles, traffic, business, factories, labor, pension, healthInsurance, indigenous, education, populationTrends,
 ];

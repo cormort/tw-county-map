@@ -15,7 +15,7 @@ import { yearEndPopulation } from '../lib/population-history.mjs';
 
 export const id = 'fiscal';
 export const name = '財政（國發會歲入歲出＋國庫署債務）';
-export const provides = ['own_revenue_ratio', 'expenditure_per_capita', 'tax_revenue', 'tax_revenue_ratio', 'tax_revenue_per_capita', 'debt', 'debt_per_capita'];
+export const provides = ['own_revenue_ratio', 'expenditure_per_capita', 'tax_revenue', 'tax_revenue_ratio', 'tax_revenue_per_capita', 'subsidy', 'subsidy_per_capita', 'debt', 'debt_per_capita'];
 export const dependsOn = ['population'];
 
 /** 國發會彙編 CSV → 一列一個物件（欄名取自第一列；單位百萬元） */
@@ -44,6 +44,8 @@ export async function collect({ items, fields, shared }) {
   // 跟官方「自有財源比率」對不起來，所以用定義明確的「占歲入比率」
   const ownRevenue = (c) => Number(revOf(c)['合計實數']) - Number(revOf(c)['補助及協助收入實數']);
   const taxRevenue = (c) => Number(revOf(c)['稅課收入實數']);
+  // 補助及協助收入＝中央一般性＋計畫型補助（不含統籌分配稅款，那筆在稅課收入裡）
+  const subsidy = (c) => Number(revOf(c)['補助及協助收入實數']);
   const fiscal = { category: '財政', period: `${fiscalYear} 年度決算`, source: '國發會都市及區域發展統計彙編（各縣市歲入、歲出決算）', url: 'https://data.gov.tw/dataset/6518' };
   fields.push(
     { key: 'own_revenue_ratio', label: '自有財源占歲入比率', unit: '%', ...fiscal, national: share(sumAll(ownRevenue), sumAll((c) => Number(revOf(c)['合計實數']))) },
@@ -53,6 +55,8 @@ export async function collect({ items, fields, shared }) {
     { key: 'tax_revenue', label: '歲入稅課收入（含統籌分配稅）', unit: '百萬元', ...fiscal, national: Math.round(sumAll(taxRevenue)) },
     { key: 'tax_revenue_ratio', label: '稅課收入占歲入比率', unit: '%', digits: 1, ...fiscal, national: share(sumAll(taxRevenue), sumAll((c) => Number(revOf(c)['合計實數']))) },
     { key: 'tax_revenue_per_capita', label: '平均每人歲入稅課收入', unit: '元', ...fiscal, national: Math.round((sumAll(taxRevenue) * 1e6) / fiscalPopSum) },
+    { key: 'subsidy', label: '中央補助及協助收入', unit: '百萬元', ...fiscal, national: Math.round(sumAll(subsidy)) },
+    { key: 'subsidy_per_capita', label: '每人中央補助', unit: '元', ...fiscal, national: Math.round((sumAll(subsidy) * 1e6) / fiscalPopSum) },
   );
   for (const c of COUNTIES) {
     if (!revOf(c) || !expOf(c)) continue;
@@ -61,6 +65,8 @@ export async function collect({ items, fields, shared }) {
     items[c].tax_revenue = Math.round(taxRevenue(c));
     items[c].tax_revenue_ratio = share(taxRevenue(c), Number(revOf(c)['合計實數']));
     items[c].tax_revenue_per_capita = Math.round((taxRevenue(c) * 1e6) / (fiscalPop[c] ?? total(c)));
+    items[c].subsidy = Math.round(subsidy(c));
+    items[c].subsidy_per_capita = Math.round((subsidy(c) * 1e6) / (fiscalPop[c] ?? total(c)));
   }
   // 公共債務（1 年以上＋未滿 1 年，百萬元）；比率欄直轄市與縣市分母不同（GDP vs 歲出），只取金額換算每人負債
   const debtRows = parseDebtRows(await (await fetchRetry('https://lgd.nta.gov.tw/newlgd/opendata/D3-09.csv')).text());

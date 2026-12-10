@@ -54,7 +54,7 @@ export function partyVotes(e: CountyElection, party: string): { votes: number; p
 }
 
 function inferKind(unit: Unit, key: string): 'rate' | 'count' {
-  if (unit === '%' || unit === '百分點' || unit === '‰' || unit.includes('率') || unit.includes('比') || unit.includes('／') || unit.includes('倍') || key.includes('rate') || key.includes('ratio') || key.includes('pct') || key.includes('density') || key.includes('speed')) {
+  if (unit === '%' || unit === '百分點' || unit === '‰' || unit.includes('率') || unit.includes('比') || unit.includes('／') || unit.includes('倍') || key.includes('rate') || key.includes('ratio') || key.includes('pct') || key.includes('density') || key.includes('per_capita') || key.includes('speed')) {
     return 'rate';
   }
   return 'count';
@@ -89,9 +89,11 @@ function inferSubcategory(m: { category: string; label: string; key: string }): 
     if (m.label.includes('地方稅')) return '地方稅';
     if (m.label.includes('稅課')) return '稅課收入';
     if (m.label.includes('債務') || m.label.includes('負債')) return '公共債務';
+    if (m.label.includes('補助')) return '中央補助';
     return '歲入與歲出決算';
   }
   if (m.category === '交通') {
+    if (m.label.includes('事故')) return '道路安全';
     if (m.label.includes('充電')) return '充電設施';
     if (m.label.includes('機車')) return '機車登記';
     if (m.label.includes('客車') || m.label.includes('汽車')) return '汽車登記';
