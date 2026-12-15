@@ -3,6 +3,7 @@
  * runner：把 scripts/sources/ 裡每個來源模組跑一遍，合併成 public/data/county-stats.json。
  * 介面與共用工具見 scripts/sources/README.md；來源壞掉只會影響它自己的欄位。
  */
+import { rmSync } from 'node:fs';
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -20,6 +21,13 @@ const TRENDS_OUT = join(ROOT, 'public', 'data', 'county-trends.json');
 
 const previous = await readFile(OUT, 'utf8').then(JSON.parse).catch(() => null); // 上一版（沿用舊值與固定欄位順序用）
 const tmp = await mkdtemp(join(tmpdir(), 'county-stats-'));
+// 暫存目錄含整批下載檔（約 880MB），跑完一定要清掉；以前沒清，一天留一份到 /var/folders。
+// 用 exit hook 讓中途 throw / process.exit 也會清（正常結束與被 SIGINT 都走得到）。
+process.on('exit', () => {
+  try {
+    rmSync(tmp, { recursive: true, force: true });
+  } catch {}
+});
 const items = Object.fromEntries(COUNTIES.map((c) => [c, {}]));
 const fields = [];
 const trends = {};
