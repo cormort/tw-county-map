@@ -453,9 +453,12 @@ const signedPct = (v: number) => `${v > 0 ? '+' : ''}${v.toFixed(2)}%`;
 function Extremes({ title, rows, format, onSelect }: { title: string; rows: { name: string; v: number | null }[]; format: (v: number) => string; onSelect?: (name: string) => void }) {
   const sorted = rows.filter((r): r is { name: string; v: number } => r.v !== null).sort((a, b) => b.v - a.v);
   if (!sorted.length) return null;
-  const show = (r: { name: string; v: number }) => (
+  const show = (r: { name: string; v: number }, idx: number) => (
     <li key={r.name}>
-      {onSelect ? <button type="button" className="link-button" onClick={() => onSelect(r.name)}>{r.name}</button> : r.name}
+      <span className="extremes-list-name">
+        <span className="rank-num">{idx + 1}</span>
+        {onSelect ? <button type="button" className="link-button" onClick={() => onSelect(r.name)}>{r.name}</button> : <span>{r.name}</span>}
+      </span>
       <span className="muted">{format(r.v)}</span>
     </li>
   );
@@ -470,15 +473,23 @@ function Extremes({ title, rows, format, onSelect }: { title: string; rows: { na
   );
 }
 
-/** 近年走勢：純 SVG 折線，標頭尾年份 */
+/** 近年走勢：純 SVG 折線＋微淡面積底與最新點圓點，標頭尾年份 */
 function Sparkline({ series }: { series: Series }) {
   const vs = series.points.map((p) => p.value);
   const [min, max] = [Math.min(...vs), Math.max(...vs)];
-  const pts = vs.map((v, i) => `${((i / (vs.length - 1)) * 100).toFixed(1)},${(26 - ((v - min) / (max - min || 1)) * 22).toFixed(1)}`).join(' ');
+  const coords = vs.map((v, i) => ({
+    x: (i / (vs.length - 1)) * 100,
+    y: 26 - ((v - min) / (max - min || 1)) * 20,
+  }));
+  const pts = coords.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+  const area = `0,28 ${pts} 100,28`;
+  const last = coords[coords.length - 1];
   return (
     <span className="overview-trend" title={`${series.label}：${series.points.map((p) => `${p.period} ${p.value.toLocaleString('zh-TW')}`).join('、')}`}>
       <svg viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true">
+        <polygon points={area} />
         <polyline points={pts} />
+        {last ? <circle cx={last.x.toFixed(1)} cy={last.y.toFixed(1)} r="2.2" fill="var(--vermilion)" /> : null}
       </svg>
       <small className="muted">{series.points[0].period}–{series.points.at(-1)!.period}</small>
     </span>

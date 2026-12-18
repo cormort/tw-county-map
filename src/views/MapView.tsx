@@ -1,5 +1,5 @@
 import { useContext, useMemo, useRef, useState } from 'react';
-import { Download, Upload } from 'lucide-react';
+import { Download, Presentation, Upload } from 'lucide-react';
 import { buildUrl } from '../api/client';
 import type { CountiesResponse, CountyElection, CountyItem, CountyStatsResponse, DemographicsResponse, PopulationTrendResponse } from '../api/types';
 import { ChoroplethMap } from '../components/ChoroplethMap';
@@ -10,7 +10,7 @@ import { MetricPicker } from '../components/MetricPicker';
 import { PartyTag } from '../components/PartyTag';
 import { Tip, noteText } from '../components/Tip';
 import { useParam } from '../hooks/useParam';
-import { colorAt, swatch, type ScaleName } from '../lib/colorScales';
+import { swatch, type ScaleName } from '../lib/colorScales';
 import { downloadCsv } from '../lib/csv';
 import { backgroundOf, exportMapImage, type ExportFormat } from '../lib/exportMap';
 import { legendSpec } from '../lib/mapLegend';
@@ -137,41 +137,43 @@ export function MapView({ data, metrics, current, onSelect, goView, custom }: Vi
         <section className="panel map-main" aria-label={`${metric.label}・${MODES.find((m) => m.key === mode)?.label}`}>
           <div className="map-main-head">
             <SubTabs label="呈現方式" tabs={MODES} value={mode} onChange={setMode} />
-            {mode === 'map' && !metric.partyOf ? (
-              <div className="segmented scale-picker" role="group" aria-label="地圖配色">
-                {SCALES.map((s) => (
-                  <button key={s.key} type="button" aria-pressed={scale === s.key} onClick={() => setScale(s.key)} title={`${s.label}色系`}>
-                    <i style={{ background: swatch(s.key) }} aria-hidden="true" />
-                    <span className="sr-only">{s.label}色系</span>
+            {mode === 'map' ? (
+              <div className="map-tools">
+                {!metric.partyOf ? (
+                  <div className="segmented scale-picker" role="group" aria-label="地圖配色">
+                    {SCALES.map((s) => (
+                      <button key={s.key} type="button" aria-pressed={scale === s.key} onClick={() => setScale(s.key)} title={`${s.label}色系`}>
+                        <i style={{ background: swatch(s.key) }} aria-hidden="true" />
+                        <span className="sr-only">{s.label}色系</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+                {!metric.partyOf ? (
+                  <div className="segmented" role="group" aria-label="上色方式">
+                    <button type="button" aria-pressed={shade === 'linear'} onClick={() => setShade('linear')} title="依數值大小線性上色">數值</button>
+                    <button type="button" aria-pressed={shade === 'rank'} onClick={() => setShade('rank')} title="依排名上色：極端值不會讓大部分縣市變成同一種淺色">排名</button>
+                  </div>
+                ) : null}
+                <span className="map-tools-divider" aria-hidden="true" />
+                <button
+                  type="button"
+                  className="deck-toggle"
+                  aria-pressed={skin === 'deck'}
+                  onClick={() => setSkin(skin === 'deck' ? 'plain' : 'deck')}
+                  title="簡報底：黑底、白細框、隱藏插圖標籤，適合截圖貼簡報"
+                >
+                  <Presentation aria-hidden="true" />
+                  簡報底
+                </button>
+                <div className="segmented export-actions" role="group" aria-label="輸出圖檔">
+                  <button type="button" onClick={() => exportImage('png')} disabled={exporting !== null} title="匯出 PNG（2 倍尺寸，直接貼簡報）">
+                    {exporting === 'png' ? '…' : 'PNG'}
                   </button>
-                ))}
-              </div>
-            ) : null}
-            {mode === 'map' && !metric.partyOf ? (
-              <div className="segmented" role="group" aria-label="上色方式">
-                <button type="button" aria-pressed={shade === 'linear'} onClick={() => setShade('linear')} title="依數值大小線性上色">數值</button>
-                <button type="button" aria-pressed={shade === 'rank'} onClick={() => setShade('rank')} title="依排名上色：極端值不會讓大部分縣市變成同一種淺色">排名</button>
-              </div>
-            ) : null}
-            {mode === 'map' ? (
-              <button
-                type="button"
-                className="deck-toggle"
-                aria-pressed={skin === 'deck'}
-                onClick={() => setSkin(skin === 'deck' ? 'plain' : 'deck')}
-                title="簡報底：黑底、白細框、隱藏插圖標籤，適合截圖貼簡報"
-              >
-                簡報底
-              </button>
-            ) : null}
-            {mode === 'map' ? (
-              <div className="segmented export-actions" role="group" aria-label="輸出圖檔">
-                <button type="button" onClick={() => exportImage('png')} disabled={exporting !== null} title="匯出 PNG（2 倍尺寸，直接貼簡報）">
-                  {exporting === 'png' ? '匯出中…' : 'PNG'}
-                </button>
-                <button type="button" onClick={() => exportImage('svg')} disabled={exporting !== null} title="匯出 SVG（向量，放大不失真）">
-                  {exporting === 'svg' ? '匯出中…' : 'SVG'}
-                </button>
+                  <button type="button" onClick={() => exportImage('svg')} disabled={exporting !== null} title="匯出 SVG（向量，放大不失真）">
+                    {exporting === 'svg' ? '…' : 'SVG'}
+                  </button>
+                </div>
               </div>
             ) : null}
           </div>
@@ -241,12 +243,15 @@ function MetricNote({ metricKey, metric }: { metricKey: string; metric: Metric }
       ) : null}
       {/* 資料狀態放在地圖旁邊：看某一欄時就知道它是不是今天的 */}
       <p className={stale ? 'metric-freshness stale' : 'metric-freshness muted'}>
-        {metric.source ? <>資料來源　{metric.source}・</> : null}
-        {metric.anomaly
-          ? '這次數值變動過大，已暫停更新（仍然顯示上一版）'
-          : metric.carriedAt
-            ? `這次沒抓到，沿用 ${metric.carriedAt.slice(0, 10).replace(/-/g, '/')} 的資料`
-            : '本次已更新'}
+        <span className="freshness-dot" aria-hidden="true" />
+        <span>
+          {metric.source ? <>資料來源　{metric.source}・</> : null}
+          {metric.anomaly
+            ? '這次數值變動過大，已暫停更新（仍然顯示上一版）'
+            : metric.carriedAt
+              ? `這次沒抓到，沿用 ${metric.carriedAt.slice(0, 10).replace(/-/g, '/')} 的資料`
+              : '本次已更新'}
+        </span>
       </p>
     </>
   );
@@ -314,19 +319,25 @@ function Ranking({ metric, items, focus, onSelect, countyNote }: { metric: Metri
         <SubTabs label="顯示名次數" tabs={TOP_N.map((n) => ({ key: n, label: n === '全部' ? '全部' : `前 ${n}` }))} value={top} onChange={setTop} />
       </div>
       <ol className="stat-ranking" aria-label={`${metric.label} 排行`}>
-        {rows.map((r, i) => (
-          <li key={r.county} aria-current={r.county === focus ? 'true' : undefined}>
-            <span className="muted">{i + 1}</span>
-            <span>
-              <button type="button" className="link-button" onClick={() => onSelect(r.county)}>{r.county}</button>
-              {!metric.partyOf && (items.find((c) => c.county === r.county)?.population ?? Infinity) < SMALL_BASE ? <sup className="muted" title="人口基數小（不到 20 萬），比率與排名容易被極端值拉動">※</sup> : null}
-            </span>
-            <span className="stat-bar" aria-hidden="true">
-              <i style={{ width: `${Math.max(4, Math.sqrt(Math.max(r.v, 0) / max) * 100)}%`, background: metric.partyOf ? partyStyle(metric.partyOf(items.find((c) => c.county === r.county)!)).color : colorAt('Viridis', max === min ? 1 : (r.v - min) / (max - min)) }} />
-            </span>
-            <span className="stat-bar-value">{formatMetric(metric, r.v)}</span>
-          </li>
-        ))}
+        {rows.map((r, i) => {
+          const pct = Math.max(4, Math.sqrt(Math.max(r.v, 0) / max) * 100);
+          const barBg = metric.partyOf
+            ? partyStyle(metric.partyOf(items.find((c) => c.county === r.county)!)).color
+            : `linear-gradient(90deg, var(--bar-fill-soft), var(--bar-fill))`;
+          return (
+            <li key={r.county} aria-current={r.county === focus ? 'true' : undefined}>
+              <span className="stat-ranking-rank">{i + 1}</span>
+              <span>
+                <button type="button" className="link-button" onClick={() => onSelect(r.county)}>{r.county}</button>
+                {!metric.partyOf && (items.find((c) => c.county === r.county)?.population ?? Infinity) < SMALL_BASE ? <sup className="muted" title="人口基數小（不到 20 萬），比率與排名容易被極端值拉動">※</sup> : null}
+              </span>
+              <span className="stat-bar" aria-hidden="true">
+                <i style={{ width: `${pct}%`, background: barBg, opacity: metric.partyOf ? 0.92 : 0.45 + 0.55 * (max === min ? 1 : (r.v - min) / (max - min)) }} />
+              </span>
+              <span className="stat-bar-value">{formatMetric(metric, r.v)}</span>
+            </li>
+          );
+        })}
       </ol>
       {!metric.partyOf ? <p className="muted">長條長度以平方根縮放，避免極端值讓小縣市的長條看不見。※ 人口不到 20 萬的縣市。</p> : null}
       {countyNote ? <p className="muted">這個指標只有縣市層級資料，排行仍是 22 個縣市（可排到鄉鎮市區的是人口、密度、老年比率與總統得票）。</p> : null}
@@ -374,10 +385,10 @@ function TownRanking({ metric, county, goView, items, focus, onSelect }: {
       <ol className="stat-ranking" aria-label={`${county}${metric.label}排行`}>
         {rows.map((r, i) => (
           <li key={r.key}>
-            <span className="muted">{i + 1}</span>
+            <span className="stat-ranking-rank">{i + 1}</span>
             <span>{r.town}</span>
             <span className="stat-bar" aria-hidden="true">
-              <i style={{ width: `${Math.max(4, Math.sqrt(Math.max(r.v, 0) / max) * 100)}%`, background: colorAt('Viridis', max === min ? 1 : (r.v - min) / (max - min)) }} />
+              <i style={{ width: `${Math.max(4, Math.sqrt(Math.max(r.v, 0) / max) * 100)}%`, background: 'linear-gradient(90deg, var(--bar-fill-soft), var(--bar-fill))', opacity: 0.45 + 0.55 * (max === min ? 1 : (r.v - min) / (max - min)) }} />
             </span>
             <span className="stat-bar-value">{formatMetric(metric, r.v)}</span>
           </li>
@@ -440,13 +451,16 @@ function NationalDetail({ metric, items, allItems, region, onSelect }: { metric:
   const rows = valuesOf(metric, items).sort((a, b) => b.v - a.v);
   const n = Math.min(5, Math.ceil(rows.length / 2));
   const title = region ?? '全國';
-  const list = (heading: string, part: { county: string; v: number }[]) => (
-    <div>
+  const list = (heading: string, part: { county: string; v: number }[], tone: 'is-high' | 'is-low') => (
+    <div className={`extremes-box ${tone}`}>
       <h3>{heading}</h3>
       <ol className="extremes-list">
-        {part.map((r) => (
+        {part.map((r, idx) => (
           <li key={r.county}>
-            <button type="button" className="link-button" onClick={() => onSelect(r.county)}>{r.county}</button>
+            <span className="extremes-list-name">
+              <span className="rank-num">{idx + 1}</span>
+              <button type="button" className="link-button" onClick={() => onSelect(r.county)}>{r.county}</button>
+            </span>
             <span className="muted">{formatMetric(metric, r.v)}</span>
           </li>
         ))}
@@ -467,11 +481,11 @@ function NationalDetail({ metric, items, allItems, region, onSelect }: { metric:
       <div className="county-detail-head">
         <h2>{title}</h2>
       </div>
-      <p className="muted">點地圖上的縣市，或從上方「視角」選縣市，就能看該縣市的明細。</p>
+      <p className="detail-hint">點地圖上的縣市，或從上方「視角」選縣市，就能查看該縣市的詳細統計與選舉概況。</p>
       {metric.partyOf ? null : rows.length ? (
         <div className="extremes-grid">
-          {list(`最高 ${n} 個縣市`, rows.slice(0, n))}
-          {list(`最低 ${n} 個縣市`, rows.slice(-n).reverse())}
+          {list(`最高 ${n} 個縣市`, rows.slice(0, n), 'is-high')}
+          {list(`最低 ${n} 個縣市`, rows.slice(-n).reverse(), 'is-low')}
         </div>
       ) : (
         <p className="muted">這個指標沒有資料。</p>
@@ -480,14 +494,18 @@ function NationalDetail({ metric, items, allItems, region, onSelect }: { metric:
         <div className="region-compare">
           <h3>分區比較{rate ? '（縣市平均，未加權）' : '（加總）'}</h3>
           <ol className="stat-ranking">
-            {regionRows.map((r) => (
-              <li key={r.name}>
-                <span />
-                <span>{r.name}</span>
-                <span className="stat-bar" aria-hidden="true"><i style={{ width: `${Math.max(4, (Math.abs(r.v) / regionMax) * 100)}%`, background: colorAt('Viridis', Math.abs(r.v) / regionMax) }} /></span>
-                <span className="stat-bar-value">{formatMetric(metric, r.v)}</span>
-              </li>
-            ))}
+            {regionRows.map((r) => {
+              const ratioVal = Math.abs(r.v) / regionMax;
+              return (
+                <li key={r.name}>
+                  <span>{r.name}</span>
+                  <span className="stat-bar" aria-hidden="true">
+                    <i style={{ width: `${Math.max(6, ratioVal * 100)}%`, background: 'linear-gradient(90deg, var(--bar-fill-soft), var(--bar-fill))', opacity: 0.45 + 0.55 * ratioVal }} />
+                  </span>
+                  <span className="stat-bar-value">{formatMetric(metric, r.v)}</span>
+                </li>
+              );
+            })}
           </ol>
         </div>
       ) : null}

@@ -168,7 +168,10 @@ export function ChoroplethMap({
   );
   return (
     <figure className={`stat-map${deck ? ' is-deck' : ''}`}>
-      <figcaption>{title}</figcaption>
+      <div className="stat-map-head">
+        <figcaption>{title}</figcaption>
+        <span className="stat-map-coords" aria-hidden="true">22°–25°N · 118°–122°E</span>
+      </div>
       <svg viewBox={viewBox} role="group" aria-label={title} className={level === 'town' ? 'map-town' : undefined} style={regionFirst && zooms.length ? { order: 2 } : undefined}>
         {/* 金門、連江的插圖框 */}
         <rect className="county-inset" x="22" y="4" width="128" height="112" rx="6" />
@@ -202,7 +205,7 @@ export function ChoroplethMap({
           ))}
         </div>
       ) : null}
-      <p className="stat-map-hover" aria-live="polite" style={regionFirst && zooms.length ? { order: 1 } : undefined}>
+      <p className={`stat-map-hover${focus ? ' is-active' : ''}`} aria-live="polite" style={regionFirst && zooms.length ? { order: 1 } : undefined}>
         {focus ? (
           <>
             <b>{focus}</b>　{formatCounty ? formatCounty(focus, values.get(focus) ?? null).replace(`${focus}：`, '') : format(values.get(focus) ?? null)}

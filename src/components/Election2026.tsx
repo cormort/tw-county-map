@@ -50,7 +50,7 @@ function PartyTable({ seats, votes, seatLabel = '席次' }: { seats: Record<stri
             {shown.map((p) => (
               <tr key={p}>
                 <th scope="row">
-                  <span className="seat-bar" style={{ width: `${((seats[p] ?? 0) / max) * 100}%` }} aria-hidden="true" />
+                  <span className="seat-bar" style={{ width: `${((seats[p] ?? 0) / max) * 100}%`, background: partyStyle(p).color, opacity: 0.85 }} aria-hidden="true" />
                   {partyStyle(p).short}
                 </th>
                 <td className="num">{num(seats[p] ?? 0)}</td>

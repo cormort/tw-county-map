@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { GitCompareArrows, LayoutDashboard, MapIcon, Star, Users, Vote } from 'lucide-react';
+import { Building2, GitCompareArrows, LayoutDashboard, MapIcon, MapPin, Moon, Star, Sun, Users, Vote } from 'lucide-react';
 import { buildUrl } from './api/client';
 import type { CountiesResponse, CountyStatsResponse, Election2026Response } from './api/types';
 import { CountyOptions, NATIONAL, REGIONS } from './components/CountyOptions';
@@ -22,7 +22,20 @@ import { MINISTRIES, MinistryContext, ministryOf } from './lib/ministries';
 
 /** 「我的縣市」存在瀏覽器裡：縣市首長每次進來直接看到自己的縣市，不用再選一次 */
 const HOME_KEY = 'tw-county-map:home';
+const THEME_KEY = 'tw-county-map:theme';
 const ALL_COUNTIES = REGIONS.flatMap((r) => r.counties);
+
+function readTheme(): 'light' | 'dark' {
+  try {
+    const attr = document.documentElement.getAttribute('data-theme');
+    if (attr === 'dark' || attr === 'light') return attr;
+    const saved = window.localStorage.getItem(THEME_KEY);
+    if (saved === 'dark' || saved === 'light') return saved;
+  } catch {
+    /* ignore */
+  }
+  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
 
 function readHome(): string | null {
   try {
@@ -48,7 +61,19 @@ const VIEWS: { key: View; label: string; icon: typeof MapIcon }[] = [
  */
 export function App() {
   const [snapshotAt, setSnapshotAt] = useState<string>('');
+  const [theme, setTheme] = useState<'light' | 'dark'>(readTheme);
   const [home, setHome] = useState<string | null>(readHome);
+
+  const toggleTheme = () => {
+    const next = theme === 'dark' ? 'light' : 'dark';
+    setTheme(next);
+    document.documentElement.setAttribute('data-theme', next);
+    try {
+      window.localStorage.setItem(THEME_KEY, next);
+    } catch {
+      /* ignore */
+    }
+  };
   const [scope, setScope] = useParam<string>('county', home || NATIONAL);
   const [view, setView] = useParam<View>('view', 'map', VIEWS.map((v) => v.key));
   // 視角選北／中／南／東／外島＝看全國，但各地圖下方改放大那個分區；選了縣市就放大它所在的分區
@@ -151,11 +176,18 @@ export function App() {
       <header className="app-header">
         <div className="app-header-inner">
           <div className="app-brand">
-            <h1 className="app-title">台灣縣市地圖</h1>
-            {snapshotAt ? <span className="app-snapshot muted">資料快照 {snapshotAt}</span> : null}
+            <span className="brand-seal" aria-hidden="true">臺</span>
+            <div className="brand-text">
+              <div className="brand-title-row">
+                <h1 className="app-title">台灣縣市地圖</h1>
+                {snapshotAt ? <span className="app-snapshot">快照 {snapshotAt}</span> : null}
+              </div>
+              <span className="brand-subtitle">Taiwan Statistical Atlas · 22 Counties &amp; Cities</span>
+            </div>
           </div>
-          <div className="scope-bar" role="group" aria-label="視角">
-            <label className="scope-select">
+          <div className="scope-bar" role="group" aria-label="視角與檢視設定">
+            <label className={`scope-select${scopeValue !== NATIONAL ? ' is-active' : ''}`}>
+              <MapPin aria-hidden="true" />
               <span>視角</span>
               <select id="scope-select" value={scopeValue} onChange={(event) => changeScope(event.target.value)}>
                 <option value={NATIONAL}>{NATIONAL}</option>
@@ -173,28 +205,44 @@ export function App() {
               </button>
             ) : null}
             {home && scope !== home ? (
-              <button type="button" id="scope-go-home" className="link-button" onClick={() => setScope(home)}>回到{home}</button>
+              <button type="button" id="scope-go-home" className="scope-quick-btn" onClick={() => setScope(home)}>回到{home}</button>
             ) : null}
-            <label className="scope-select">
+            <label className={`scope-select${ministryName ? ' is-active' : ''}`}>
+              <Building2 aria-hidden="true" />
               <span>部會</span>
               <select id="ministry-select" value={ministryName} onChange={(event) => changeMinistry(event.target.value)}>
                 <option value="">不限</option>
                 {MINISTRIES.map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}
               </select>
             </label>
-            {scope !== NATIONAL ? (
-              <button type="button" id="scope-national" className="link-button" onClick={() => changeScope(NATIONAL)}>看全國</button>
+            {scopeValue !== NATIONAL ? (
+              <button type="button" id="scope-national" className="scope-quick-btn" onClick={() => changeScope(NATIONAL)}>看全國</button>
             ) : null}
+            <button
+              type="button"
+              className="theme-toggle"
+              onClick={toggleTheme}
+              aria-label={theme === 'dark' ? '切換至淺色圖誌模式' : '切換至深色觀測模式'}
+              title={theme === 'dark' ? '切換淺色模式' : '切換深色模式'}
+            >
+              {theme === 'dark' ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
+            </button>
           </div>
         </div>
-        <nav className="view-nav" aria-label="分頁">
-          {VIEWS.map(({ key, label, icon: Icon }) => (
-            <button key={key} type="button" aria-current={view === key ? 'page' : undefined} onClick={() => goView(key)}>
-              <Icon aria-hidden="true" />
-              {label}
-            </button>
-          ))}
-        </nav>
+        <div className="view-nav-wrap">
+          <nav className="view-nav" aria-label="分頁">
+            {VIEWS.map(({ key, label, icon: Icon }) => (
+              <button key={key} type="button" aria-current={view === key ? 'page' : undefined} onClick={() => goView(key)}>
+                <Icon aria-hidden="true" />
+                {label}
+              </button>
+            ))}
+          </nav>
+          <div className="view-nav-context">
+            <span>視角 <b>{scopeValue}</b></span>
+            {ministryName ? <span>· 部會 <b>{ministryName}</b></span> : null}
+          </div>
+        </div>
       </header>
       <DataFreshness stats={stats.data} />
       <main className="page" key={ministryName}><MinistryContext.Provider value={ministry}><RegionContext.Provider value={region}><RegionFirstContext.Provider value={Boolean(regionParam)}>{body}</RegionFirstContext.Provider></RegionContext.Provider></MinistryContext.Provider></main>

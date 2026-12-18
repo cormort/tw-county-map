@@ -53,25 +53,27 @@ export function DataFreshness({ stats }: { stats: CountyStatsResponse | null }) 
   }
 
   return (
-    <div className="freshness" role="status" aria-live="polite">
-      <AlertTriangle aria-hidden="true" />
-      <div>
-        <b>這份資料沒有全部更新</b>
-        {carriedByOwner.size ? (
-          <span className="freshness-line">
-            這次沒抓到、沿用上次的資料：{[...carriedByOwner].map(([name, info]) => `${name}（${info.keys} 個指標${info.at ? `，${info.at}` : ''}）`).join('、')}
-          </span>
-        ) : null}
-        {anomalies.length ? (
-          <span className="freshness-line">
-            數值變動過大、已暫停更新：{anomalies.map((a) => `${a.label}（中位數變動 ${Math.round(a.median_change * 100)}%）`).join('、')}
-          </span>
-        ) : null}
-        {stale.length ? (
-          <span className="freshness-line">
-            <Clock aria-hidden="true" /> 改用上次抓到的內容：{stale.map((s) => s.host).join('、')}
-          </span>
-        ) : null}
+    <div className="freshness-wrap">
+      <div className="freshness" role="status" aria-live="polite">
+        <AlertTriangle aria-hidden="true" />
+        <div>
+          <b>這份資料沒有全部更新</b>
+          {carriedByOwner.size ? (
+            <span className="freshness-line">
+              這次沒抓到、沿用上次的資料：{[...carriedByOwner].map(([name, info]) => `${name}（${info.keys} 個指標${info.at ? `，${info.at}` : ''}）`).join('、')}
+            </span>
+          ) : null}
+          {anomalies.length ? (
+            <span className="freshness-line">
+              數值變動過大、已暫停更新：{anomalies.map((a) => `${a.label}（中位數變動 ${Math.round(a.median_change * 100)}%）`).join('、')}
+            </span>
+          ) : null}
+          {stale.length ? (
+            <span className="freshness-line">
+              <Clock aria-hidden="true" /> 改用上次抓到的內容：{stale.map((s) => s.host).join('、')}
+            </span>
+          ) : null}
+        </div>
       </div>
     </div>
   );
