@@ -27,6 +27,25 @@ test('detectAnomaly：小幅變動不算異常', () => {
   assert.ok(r.medianChange < 0.05);
 });
 
+test('detectAnomaly：貼近 0 的百分比來回不算異常（minAbs）', () => {
+  // 年增率這種欄位一從 1.8% 變到 -1.2% 相對變動就 167%；12 個月窗口往前滾一個月就整欄跳動
+  const prev = counties(10, (i) => 1.8 - i * 0.4);
+  const next = counties(10, (i) => -1.2 - i * 0.3);
+  assert.equal(detectAnomaly(prev, next).anomaly, true, '沒有 minAbs 時會被誤判（這就是 elec_growth 卡住的原因）');
+  const r = detectAnomaly(prev, next, { minAbs: 5 });
+  assert.equal(r.compared, 0, '前後兩版都不到 5 個百分點 → 不比');
+  assert.equal(r.anomaly, false);
+});
+
+test('detectAnomaly：貼近 0 但上游改成大數量級仍要抓（minAbs 不能把真異常吃掉）', () => {
+  const prev = counties(8, () => -0.02);
+  const next = counties(8, () => -18.6); // 單位／算法改成放大 ~900 倍
+  const r = detectAnomaly(prev, next, { minAbs: 5 });
+  assert.equal(r.compared, 8);
+  assert.equal(r.anomaly, true);
+  assert.ok(r.medianChange > 500);
+});
+
 test('detectAnomaly：整欄跳一個數量級要抓出來', () => {
   const prev = counties(8, () => 1000);
   const next = counties(8, () => 100000); // 上游改了單位（千元→元）

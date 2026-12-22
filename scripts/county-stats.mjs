@@ -90,7 +90,9 @@ const anomalies = [];
 for (const field of fields) {
   const prevValues = valuesOf(previous?.items, field.key);
   if (!Object.keys(prevValues).length) continue;
-  const result = detectAnomaly(prevValues, valuesOf(items, field.key));
+  // 百分比類的指標（年增率、成長率）常在 0 附近來回，相對變動會被放大成幾百 %
+  // 導致基期被凍住 → 前後兩版都 < 5 個百分點時不比（見 lib/anomaly.mjs 的 minAbs 說明）
+  const result = detectAnomaly(prevValues, valuesOf(items, field.key), { minAbs: field.unit === '%' ? 5 : 0 });
   if (!result.anomaly) continue;
   for (const [county, value] of Object.entries(prevValues)) {
     if (value !== undefined) items[county][field.key] = value;
